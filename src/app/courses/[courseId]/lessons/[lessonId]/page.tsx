@@ -1,0 +1,372 @@
+'use client';
+
+import React, { use, useState, useCallback, useRef, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Circle,
+  Loader2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Separator } from '@/components/ui/separator';
+import { VideoPlayer } from '@/components/video-player';
+import { MarkdownEditor } from '@/components/markdown-editor';
+import { BookmarkList } from '@/components/bookmark-list';
+import { LessonList } from '@/components/lesson-list';
+import { useToast } from '@/components/ui/use-toast';
+import {
+  useLesson,
+  useLessonNavigation,
+  useLessonProgress,
+  useLessonNote,
+  useLessonBookmarks,
+  useUpdateProgress,
+  useMarkLessonComplete,
+  useUpdateNote,
+  useAddBookmark,
+  useDeleteBookmark,
+  useCourseModules,
+  useCourseProgress,
+  useUpdateCourseStatus,
+} from '@/lib/hooks';
+
+interface LessonPageProps {
+  params: Promise<{ courseId: string; lessonId: string }>;
+}
+
+export default function LessonPage({ params }: LessonPageProps) {
+  const { courseId, lessonId } = use(params);
+  const router = useRouter();
+  const { toast } = useToast();
+  const videoTimeRef = useRef(0);
+
+  const [noteContent, setNoteContent] = useState('');
+
+  const { data: lesson, isLoading: lessonLoading } = useLesson(lessonId);
+  const { data: progress } = useLessonProgress(lessonId);
+  const { data: note } = useLessonNote(lessonId);
+  const { data: bookmarks } = useLessonBookmarks(lessonId);
+  const { data: navigation } = useLessonNavigation(
+    lessonId,
+    lesson?.module || '',
+    courseId
+  );
+  const { data: modules } = useCourseModules(courseId);
+  const { data: courseProgress } = useCourseProgress(courseId);
+
+  const updateProgress = useUpdateProgress();
+  const markComplete = useMarkLessonComplete();
+  const updateNote = useUpdateNote();
+  const addBookmark = useAddBookmark();
+  const deleteBookmark = useDeleteBookmark();
+  const updateCourseStatus = useUpdateCourseStatus();
+
+  // Update note content when loaded
+  useEffect(() => {
+    if (note) {
+      setNoteContent(note.content);
+    }
+  }, [note]);
+
+  // Handle video progress
+  const handleVideoProgress = useCallback(
+    (currentTime: number, duration: number) => {
+      videoTimeRef.current = currentTime;
+
+      // Auto-save progress every 5 seconds
+      updateProgress.mutate({
+        lessonId,
+        watchedSeconds: Math.floor(currentTime),
+      });
+
+      // Auto-complete at 90%
+      if (!progress?.completed && duration > 0 && currentTime / duration >= 0.9) {
+        markComplete.mutate(
+          { lessonId, completed: true },
+          {
+            onSuccess: () => {
+              updateCourseStatus.mutate(courseId);
+              toast({
+                title: 'Lesson completed!',
+                description: 'Great progress! Keep learning.',
+              });
+            },
+          }
+        );
+      }
+    },
+    [lessonId, progress?.completed, updateProgress, markComplete, updateCourseStatus, courseId, toast]
+  );
+
+  // Handle video ended
+  const handleVideoEnded = useCallback(() => {
+    if (!progress?.completed) {
+      markComplete.mutate(
+        { lessonId, completed: true },
+        {
+          onSuccess: () => {
+            updateCourseStatus.mutate(courseId);
+          },
+        }
+      );
+    }
+
+    // Auto-advance to next lesson
+    if (navigation?.next) {
+      setTimeout(() => {
+        router.push(`/courses/${courseId}/lessons/${navigation.next!.id}`);
+      }, 1500);
+    }
+  }, [lessonId, courseId, progress?.completed, navigation?.next, markComplete, updateCourseStatus, router]);
+
+  // Handle manual complete toggle
+  const handleToggleComplete = useCallback(() => {
+    markComplete.mutate(
+      { lessonId, completed: !progress?.completed },
+      {
+        onSuccess: () => {
+          updateCourseStatus.mutate(courseId);
+        },
+      }
+    );
+  }, [lessonId, progress?.completed, markComplete, updateCourseStatus, courseId]);
+
+  // Handle note save
+  const handleNoteSave = useCallback(() => {
+    updateNote.mutate(
+      { lessonId, content: noteContent },
+      {
+        onSuccess: () => {
+          toast({
+            title: 'Note saved',
+            description: 'Your note has been saved.',
+          });
+        },
+      }
+    );
+  }, [lessonId, noteContent, updateNote, toast]);
+
+  // Handle bookmark add
+  const handleAddBookmark = useCallback(
+    (timestamp: number, label: string) => {
+      addBookmark.mutate(
+        { lessonId, timestamp, label },
+        {
+          onSuccess: () => {
+            toast({
+              title: 'Bookmark added',
+            });
+          },
+        }
+      );
+    },
+    [lessonId, addBookmark, toast]
+  );
+
+  // Handle bookmark delete
+  const handleDeleteBookmark = useCallback(
+    (bookmarkId: string) => {
+      deleteBookmark.mutate({ bookmarkId, lessonId });
+    },
+    [lessonId, deleteBookmark]
+  );
+
+  // Handle seek from bookmark
+  const [seekTo, setSeekTo] = useState<number | null>(null);
+  const handleSeek = useCallback((timestamp: number) => {
+    setSeekTo(timestamp);
+    // Reset after a short delay
+    setTimeout(() => setSeekTo(null), 100);
+  }, []);
+
+  if (lessonLoading) {
+    return (
+      <div className="container py-6 space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="aspect-video w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+
+  if (!lesson) {
+    return (
+      <div className="container py-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <h3 className="text-lg font-semibold mb-2">Lesson not found</h3>
+            <Link href={`/courses/${courseId}`}>
+              <Button>
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Course
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const moduleName = lesson.expand?.module?.title;
+  const courseName = lesson.expand?.module?.expand?.course?.title;
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Top bar */}
+      <div className="border-b">
+        <div className="container flex items-center justify-between h-14">
+          <Link
+            href={`/courses/${courseId}`}
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            {courseName || 'Back to Course'}
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              Lesson {navigation?.position} of {navigation?.total}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="container py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Main content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Video Player */}
+            <VideoPlayer
+              lessonId={lessonId}
+              initialTime={progress?.watchedSeconds || 0}
+              seekTo={seekTo}
+              onProgress={handleVideoProgress}
+              onEnded={handleVideoEnded}
+              className="w-full aspect-video"
+            />
+
+            {/* Lesson Info */}
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="text-2xl font-bold">{lesson.title}</h1>
+                {moduleName && (
+                  <p className="text-muted-foreground">{moduleName}</p>
+                )}
+              </div>
+
+              <Button
+                variant={progress?.completed ? 'default' : 'outline'}
+                onClick={handleToggleComplete}
+                disabled={markComplete.isPending}
+              >
+                {markComplete.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : progress?.completed ? (
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                ) : (
+                  <Circle className="h-4 w-4 mr-2" />
+                )}
+                {progress?.completed ? 'Completed' : 'Mark Complete'}
+              </Button>
+            </div>
+
+            {/* Navigation */}
+            <div className="flex items-center justify-between">
+              {navigation?.prev ? (
+                <Link href={`/courses/${courseId}/lessons/${navigation.prev.id}`}>
+                  <Button variant="outline">
+                    <ChevronLeft className="h-4 w-4 mr-1" />
+                    Previous
+                  </Button>
+                </Link>
+              ) : (
+                <div />
+              )}
+
+              {navigation?.next ? (
+                <Link href={`/courses/${courseId}/lessons/${navigation.next.id}`}>
+                  <Button variant="outline">
+                    Next
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </Link>
+              ) : (
+                <div />
+              )}
+            </div>
+
+            <Separator />
+
+            {/* Notes & Bookmarks */}
+            <Tabs defaultValue="notes" className="w-full">
+              <TabsList>
+                <TabsTrigger value="notes">Notes</TabsTrigger>
+                <TabsTrigger value="bookmarks">
+                  Bookmarks ({bookmarks?.length || 0})
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="notes" className="mt-4">
+                <MarkdownEditor
+                  value={noteContent}
+                  onChange={setNoteContent}
+                  onSave={handleNoteSave}
+                  placeholder="Take notes for this lesson..."
+                />
+              </TabsContent>
+
+              <TabsContent value="bookmarks" className="mt-4">
+                <Card>
+                  <CardContent className="pt-6">
+                    <BookmarkList
+                      bookmarks={bookmarks || []}
+                      currentTime={videoTimeRef.current}
+                      onAdd={handleAddBookmark}
+                      onDelete={handleDeleteBookmark}
+                      onSeek={handleSeek}
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* Sidebar - Course Content */}
+          <div className="lg:col-span-1">
+            <Card className="sticky top-20">
+              <CardHeader>
+                <CardTitle className="text-lg">Course Content</CardTitle>
+              </CardHeader>
+              <CardContent className="max-h-[calc(100vh-200px)] overflow-y-auto">
+                {modules ? (
+                  <LessonList
+                    modules={modules.map((mod) => ({
+                      ...mod,
+                      lessons: mod.lessons.map((l) => ({
+                        ...l,
+                        progress: courseProgress?.progress.find(
+                          (p) => p.lesson === l.id
+                        ),
+                      })),
+                    }))}
+                    courseId={courseId}
+                    currentLessonId={lessonId}
+                  />
+                ) : (
+                  <Skeleton className="h-64 w-full" />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

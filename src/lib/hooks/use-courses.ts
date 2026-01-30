@@ -1,0 +1,233 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getPocketBase, Collections } from '@/lib/pocketbase';
+import type { Course, Module, Lesson, Tag, CourseFilters } from '@/types';
+
+// Query keys
+export const courseKeys = {
+  all: ['courses'] as const,
+  lists: () => [...courseKeys.all, 'list'] as const,
+  list: (filters: CourseFilters) => [...courseKeys.lists(), filters] as const,
+  details: () => [...courseKeys.all, 'detail'] as const,
+  detail: (id: string) => [...courseKeys.details(), id] as const,
+  modules: (courseId: string) => [...courseKeys.detail(courseId), 'modules'] as const,
+};
+
+export const tagKeys = {
+  all: ['tags'] as const,
+  list: () => [...tagKeys.all, 'list'] as const,
+};
+
+// Fetch all courses with optional filters
+export function useCourses(filters: CourseFilters = {}) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: courseKeys.list(filters),
+    queryFn: async () => {
+      const filterParts: string[] = [];
+
+      if (filters.status && filters.status !== 'all') {
+        filterParts.push(`status = "${filters.status}"`);
+      }
+
+      if (filters.search) {
+        filterParts.push(`title ~ "${filters.search}"`);
+      }
+
+      if (filters.tags && filters.tags.length > 0) {
+        const tagFilters = filters.tags.map((tagId) => `tags ~ "${tagId}"`);
+        filterParts.push(`(${tagFilters.join(' || ')})`);
+      }
+
+      const filter = filterParts.join(' && ');
+
+      const courses = await pb.collection(Collections.COURSES).getFullList<Course>({
+        filter: filter || undefined,
+        sort: '-updated',
+        expand: 'tags',
+      });
+
+      return courses;
+    },
+  });
+}
+
+// Fetch a single course with modules and lessons
+export function useCourse(courseId: string) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: courseKeys.detail(courseId),
+    queryFn: async () => {
+      const course = await pb.collection(Collections.COURSES).getOne<Course>(courseId, {
+        expand: 'tags',
+      });
+
+      return course;
+    },
+    enabled: !!courseId,
+  });
+}
+
+// Fetch modules and lessons for a course
+export function useCourseModules(courseId: string) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: courseKeys.modules(courseId),
+    queryFn: async () => {
+      // Fetch modules
+      const modules = await pb.collection(Collections.MODULES).getFullList<Module>({
+        filter: `course = "${courseId}"`,
+        sort: 'sortOrder',
+      });
+
+      // Fetch all lessons for these modules
+      const moduleIds = modules.map((m) => m.id);
+      const lessonFilter = moduleIds.map((id) => `module = "${id}"`).join(' || ');
+
+      const lessons = lessonFilter
+        ? await pb.collection(Collections.LESSONS).getFullList<Lesson>({
+            filter: lessonFilter,
+            sort: 'sortOrder',
+          })
+        : [];
+
+      // Group lessons by module
+      const modulesWithLessons = modules.map((mod) => ({
+        ...mod,
+        lessons: lessons.filter((l) => l.module === mod.id),
+      }));
+
+      return modulesWithLessons;
+    },
+    enabled: !!courseId,
+  });
+}
+
+// Update course
+export function useUpdateCourse() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      courseId,
+      data,
+    }: {
+      courseId: string;
+      data: Partial<Course>;
+    }) => {
+      return pb.collection(Collections.COURSES).update<Course>(courseId, data);
+    },
+    onSuccess: (_, { courseId }) => {
+      queryClient.invalidateQueries({ queryKey: courseKeys.detail(courseId) });
+      queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
+    },
+  });
+}
+
+// Delete course
+export function useDeleteCourse() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (courseId: string) => {
+      await pb.collection(Collections.COURSES).delete(courseId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
+    },
+  });
+}
+
+// Fetch all tags
+export function useTags() {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: tagKeys.list(),
+    queryFn: async () => {
+      return pb.collection(Collections.TAGS).getFullList<Tag>({
+        sort: 'name',
+      });
+    },
+  });
+}
+
+// Create tag
+export function useCreateTag() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: { name: string; color: string }) => {
+      return pb.collection(Collections.TAGS).create<Tag>(data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: tagKeys.list() });
+    },
+  });
+}
+
+// Update tag
+export function useUpdateTag() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tagId,
+      data,
+    }: {
+      tagId: string;
+      data: Partial<Tag>;
+    }) => {
+      return pb.collection(Collections.TAGS).update<Tag>(tagId, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: tagKeys.list() });
+      queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
+    },
+  });
+}
+
+// Delete tag
+export function useDeleteTag() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tagId: string) => {
+      await pb.collection(Collections.TAGS).delete(tagId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: tagKeys.list() });
+      queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
+    },
+  });
+}
+
+// Get course stats
+export function useCourseStats() {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: ['courseStats'],
+    queryFn: async () => {
+      const courses = await pb.collection(Collections.COURSES).getFullList<Course>();
+
+      const stats = {
+        totalCourses: courses.length,
+        notStarted: courses.filter((c) => c.status === 'not_started').length,
+        inProgress: courses.filter((c) => c.status === 'in_progress').length,
+        completed: courses.filter((c) => c.status === 'completed').length,
+      };
+
+      return stats;
+    },
+  });
+}

@@ -1,0 +1,293 @@
+'use client';
+
+import React, { use } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  Play,
+  MoreVertical,
+  Trash2,
+  Edit,
+  FolderOpen,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { LessonList } from '@/components/lesson-list';
+import { CourseProgress } from '@/components/progress-bar';
+import { useToast } from '@/components/ui/use-toast';
+import {
+  useCourse,
+  useCourseModules,
+  useCourseProgress,
+  useDeleteCourse,
+} from '@/lib/hooks';
+
+interface CourseDetailPageProps {
+  params: Promise<{ courseId: string }>;
+}
+
+const statusColors = {
+  not_started: 'bg-muted text-muted-foreground',
+  in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+  completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+};
+
+const statusLabels = {
+  not_started: 'Not Started',
+  in_progress: 'In Progress',
+  completed: 'Completed',
+};
+
+export default function CourseDetailPage({ params }: CourseDetailPageProps) {
+  const { courseId } = use(params);
+  const router = useRouter();
+  const { toast } = useToast();
+  const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+
+  const { data: course, isLoading: courseLoading } = useCourse(courseId);
+  const { data: modules, isLoading: modulesLoading } = useCourseModules(courseId);
+  const { data: progressData } = useCourseProgress(courseId);
+  const deleteCourse = useDeleteCourse();
+
+  const handleDelete = async () => {
+    try {
+      await deleteCourse.mutateAsync(courseId);
+      toast({
+        title: 'Course deleted',
+        description: 'The course has been deleted successfully.',
+      });
+      router.push('/courses');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete course.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Find first incomplete lesson or first lesson
+  const getStartLesson = () => {
+    if (!modules || modules.length === 0) return null;
+
+    for (const mod of modules) {
+      for (const lesson of mod.lessons) {
+        const progress = progressData?.progress.find((p) => p.lesson === lesson.id);
+        if (!progress?.completed) {
+          return lesson;
+        }
+      }
+    }
+
+    // All completed, return first lesson
+    return modules[0]?.lessons[0] || null;
+  };
+
+  const startLesson = getStartLesson();
+
+  if (courseLoading) {
+    return (
+      <div className="container py-6 space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="container py-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Course not found</h3>
+            <p className="text-muted-foreground text-center mb-4">
+              The course you&apos;re looking for doesn&apos;t exist or has been deleted.
+            </p>
+            <Link href="/courses">
+              <Button>
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Courses
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-6 space-y-6">
+      {/* Back link */}
+      <Link
+        href="/courses"
+        className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4 mr-1" />
+        Back to Courses
+      </Link>
+
+      {/* Course Header */}
+      <div className="flex items-start justify-between">
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
+            <Badge className={statusColors[course.status]}>
+              {statusLabels[course.status]}
+            </Badge>
+          </div>
+          {course.description && (
+            <p className="text-muted-foreground max-w-2xl">{course.description}</p>
+          )}
+          {course.expand?.tags && course.expand.tags.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {course.expand.tags.map((tag) => (
+                <Badge
+                  key={tag.id}
+                  variant="outline"
+                  style={{
+                    borderColor: tag.color,
+                    color: tag.color,
+                  }}
+                >
+                  {tag.name}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {startLesson && (
+            <Link href={`/courses/${courseId}/lessons/${startLesson.id}`}>
+              <Button>
+                <Play className="h-4 w-4 mr-2" />
+                {progressData && progressData.completedLessons > 0
+                  ? 'Continue'
+                  : 'Start Course'}
+              </Button>
+            </Link>
+          )}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled>
+                <Edit className="h-4 w-4 mr-2" />
+                Edit Course
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive"
+                onClick={() => setShowDeleteDialog(true)}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete Course
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {/* Progress */}
+      {progressData && (
+        <Card>
+          <CardContent className="pt-6">
+            <CourseProgress
+              completed={progressData.completedLessons}
+              total={progressData.totalLessons}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Modules and Lessons */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Course Content</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {modulesLoading ? (
+            <div className="space-y-4">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-6 w-1/3" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : modules && modules.length > 0 ? (
+            <LessonList
+              modules={modules.map((mod) => ({
+                ...mod,
+                lessons: mod.lessons.map((lesson) => ({
+                  ...lesson,
+                  progress: progressData?.progress.find(
+                    (p) => p.lesson === lesson.id
+                  ),
+                })),
+              }))}
+              courseId={courseId}
+            />
+          ) : (
+            <p className="text-muted-foreground text-center py-8">
+              No lessons found in this course.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Course</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete &quot;{course.title}&quot;? This action
+              cannot be undone. All progress, notes, and bookmarks will be lost.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={deleteCourse.isPending}
+            >
+              {deleteCourse.isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,425 @@
+'use client';
+
+import React, { useRef, useState, useEffect, useCallback } from 'react';
+import {
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Maximize,
+  SkipBack,
+  SkipForward,
+  Settings,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn, formatDuration, throttle } from '@/lib/utils';
+
+export interface VideoPlayerHandle {
+  seek: (time: number) => void;
+  getCurrentTime: () => number;
+}
+
+interface VideoPlayerProps {
+  lessonId: string;
+  initialTime?: number;
+  seekTo?: number | null;
+  onTimeUpdate?: (currentTime: number) => void;
+  onEnded?: () => void;
+  onProgress?: (currentTime: number, duration: number) => void;
+  className?: string;
+}
+
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const SKIP_SECONDS = 10;
+
+export function VideoPlayer({
+  lessonId,
+  initialTime = 0,
+  seekTo,
+  onTimeUpdate,
+  onEnded,
+  onProgress,
+  className,
+}: VideoPlayerProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [showControls, setShowControls] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const hideControlsTimeout = useRef<NodeJS.Timeout | null>(null);
+
+  const videoSrc = `/api/video/${lessonId}`;
+
+  // Throttled progress callback
+  const throttledProgress = useCallback(
+    throttle((time: number, dur: number) => {
+      onProgress?.(time, dur);
+    }, 5000),
+    [onProgress]
+  );
+
+  // Handle time update
+  const handleTimeUpdate = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    setCurrentTime(video.currentTime);
+    onTimeUpdate?.(video.currentTime);
+
+    if (duration > 0) {
+      throttledProgress(video.currentTime, duration);
+    }
+  }, [duration, onTimeUpdate, throttledProgress]);
+
+  // Handle video loaded
+  const handleLoadedMetadata = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    setDuration(video.duration);
+    if (initialTime > 0 && initialTime < video.duration) {
+      video.currentTime = initialTime;
+    }
+  }, [initialTime]);
+
+  // Play/Pause toggle
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (isPlaying) {
+      video.pause();
+    } else {
+      video.play();
+    }
+  }, [isPlaying]);
+
+  // Seek
+  const seek = useCallback((time: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = Math.max(0, Math.min(time, video.duration));
+  }, []);
+
+  // Skip forward/backward
+  const skip = useCallback((seconds: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    seek(video.currentTime + seconds);
+  }, [seek]);
+
+  // Volume control
+  const handleVolumeChange = useCallback((value: number[]) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const newVolume = value[0];
+    video.volume = newVolume;
+    setVolume(newVolume);
+    setIsMuted(newVolume === 0);
+  }, []);
+
+  // Toggle mute
+  const toggleMute = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (isMuted) {
+      video.muted = false;
+      video.volume = volume || 1;
+      setIsMuted(false);
+    } else {
+      video.muted = true;
+      setIsMuted(true);
+    }
+  }, [isMuted, volume]);
+
+  // Playback rate
+  const handlePlaybackRateChange = useCallback((rate: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.playbackRate = rate;
+    setPlaybackRate(rate);
+  }, []);
+
+  // Fullscreen
+  const toggleFullscreen = useCallback(async () => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    try {
+      if (!document.fullscreenElement) {
+        await container.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Fullscreen not supported
+    }
+  }, []);
+
+  // Progress bar click
+  const handleProgressClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const progress = progressRef.current;
+    const video = videoRef.current;
+    if (!progress || !video) return;
+
+    const rect = progress.getBoundingClientRect();
+    const percent = (e.clientX - rect.left) / rect.width;
+    seek(percent * video.duration);
+  }, [seek]);
+
+  // Show/hide controls
+  const showControlsTemporarily = useCallback(() => {
+    setShowControls(true);
+    if (hideControlsTimeout.current) {
+      clearTimeout(hideControlsTimeout.current);
+    }
+    hideControlsTimeout.current = setTimeout(() => {
+      if (isPlaying) {
+        setShowControls(false);
+      }
+    }, 3000);
+  }, [isPlaying]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      switch (e.key) {
+        case ' ':
+        case 'k':
+          e.preventDefault();
+          togglePlay();
+          break;
+        case 'ArrowLeft':
+        case 'j':
+          e.preventDefault();
+          skip(-SKIP_SECONDS);
+          break;
+        case 'ArrowRight':
+        case 'l':
+          e.preventDefault();
+          skip(SKIP_SECONDS);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          handleVolumeChange([Math.min(1, volume + 0.1)]);
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          handleVolumeChange([Math.max(0, volume - 0.1)]);
+          break;
+        case 'm':
+          e.preventDefault();
+          toggleMute();
+          break;
+        case 'f':
+          e.preventDefault();
+          toggleFullscreen();
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [togglePlay, skip, handleVolumeChange, volume, toggleMute, toggleFullscreen]);
+
+  // Fullscreen change listener
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  // External seek command
+  useEffect(() => {
+    if (seekTo !== null && seekTo !== undefined) {
+      seek(seekTo);
+    }
+  }, [seekTo, seek]);
+
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        'video-player-container group relative bg-black',
+        isFullscreen && 'fixed inset-0 z-50',
+        className
+      )}
+      onMouseMove={showControlsTemporarily}
+      onMouseLeave={() => isPlaying && setShowControls(false)}
+    >
+      <video
+        ref={videoRef}
+        src={videoSrc}
+        className="h-full w-full object-contain"
+        onClick={togglePlay}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onTimeUpdate={handleTimeUpdate}
+        onLoadedMetadata={handleLoadedMetadata}
+        onEnded={onEnded}
+      />
+
+      {/* Controls overlay */}
+      <div
+        className={cn(
+          'absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent transition-opacity',
+          showControls ? 'opacity-100' : 'opacity-0'
+        )}
+      >
+        {/* Progress bar */}
+        <div
+          ref={progressRef}
+          className="mx-4 mb-2 h-1 cursor-pointer rounded-full bg-white/30 hover:h-2 transition-all"
+          onClick={handleProgressClick}
+        >
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        {/* Control buttons */}
+        <div className="flex items-center gap-2 px-4 pb-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/20"
+            onClick={togglePlay}
+          >
+            {isPlaying ? (
+              <Pause className="h-5 w-5" />
+            ) : (
+              <Play className="h-5 w-5" />
+            )}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/20"
+            onClick={() => skip(-SKIP_SECONDS)}
+          >
+            <SkipBack className="h-5 w-5" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/20"
+            onClick={() => skip(SKIP_SECONDS)}
+          >
+            <SkipForward className="h-5 w-5" />
+          </Button>
+
+          {/* Time display */}
+          <span className="text-sm text-white">
+            {formatDuration(currentTime)} / {formatDuration(duration)}
+          </span>
+
+          <div className="flex-1" />
+
+          {/* Volume */}
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20"
+              onClick={toggleMute}
+            >
+              {isMuted || volume === 0 ? (
+                <VolumeX className="h-5 w-5" />
+              ) : (
+                <Volume2 className="h-5 w-5" />
+              )}
+            </Button>
+            <Slider
+              className="w-20"
+              value={[isMuted ? 0 : volume]}
+              max={1}
+              step={0.01}
+              onValueChange={handleVolumeChange}
+            />
+          </div>
+
+          {/* Playback rate */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-white hover:bg-white/20"
+              >
+                <Settings className="mr-1 h-4 w-4" />
+                {playbackRate}x
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {PLAYBACK_RATES.map((rate) => (
+                <DropdownMenuItem
+                  key={rate}
+                  onClick={() => handlePlaybackRateChange(rate)}
+                  className={playbackRate === rate ? 'bg-accent' : ''}
+                >
+                  {rate}x
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Fullscreen */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/20"
+            onClick={toggleFullscreen}
+          >
+            <Maximize className="h-5 w-5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Center play button overlay when paused */}
+      {!isPlaying && showControls && (
+        <div
+          className="absolute inset-0 flex items-center justify-center cursor-pointer"
+          onClick={togglePlay}
+        >
+          <div className="rounded-full bg-black/50 p-4">
+            <Play className="h-12 w-12 text-white" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

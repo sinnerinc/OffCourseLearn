@@ -1,0 +1,226 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getPocketBase, Collections } from '@/lib/pocketbase';
+import type { Progress, Lesson } from '@/types';
+import { courseKeys } from './use-courses';
+
+// Query keys
+export const progressKeys = {
+  all: ['progress'] as const,
+  lesson: (lessonId: string) => [...progressKeys.all, 'lesson', lessonId] as const,
+  course: (courseId: string) => [...progressKeys.all, 'course', courseId] as const,
+};
+
+// Fetch progress for a single lesson
+export function useLessonProgress(lessonId: string) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: progressKeys.lesson(lessonId),
+    queryFn: async () => {
+      try {
+        const records = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+          filter: `lesson = "${lessonId}"`,
+          sort: '-updated',
+          limit: 1,
+        });
+        return records[0] || null;
+      } catch {
+        return null;
+      }
+    },
+    enabled: !!lessonId,
+  });
+}
+
+// Fetch progress for all lessons in a course
+export function useCourseProgress(courseId: string) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: progressKeys.course(courseId),
+    queryFn: async () => {
+      // First get all modules for the course
+      const modules = await pb.collection(Collections.MODULES).getFullList({
+        filter: `course = "${courseId}"`,
+      });
+
+      if (modules.length === 0) {
+        return { progress: [], totalLessons: 0, completedLessons: 0 };
+      }
+
+      // Get all lessons for these modules
+      const moduleIds = modules.map((m) => m.id);
+      const lessonFilter = moduleIds.map((id) => `module = "${id}"`).join(' || ');
+
+      const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
+        filter: lessonFilter,
+      });
+
+      if (lessons.length === 0) {
+        return { progress: [], totalLessons: 0, completedLessons: 0 };
+      }
+
+      // Get progress for all lessons
+      const lessonIds = lessons.map((l) => l.id);
+      const progressFilter = lessonIds.map((id) => `lesson = "${id}"`).join(' || ');
+
+      const progress = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+        filter: progressFilter,
+      });
+
+      const completedLessons = progress.filter((p) => p.completed).length;
+
+      return {
+        progress,
+        totalLessons: lessons.length,
+        completedLessons,
+      };
+    },
+    enabled: !!courseId,
+  });
+}
+
+// Update or create progress
+export function useUpdateProgress() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      lessonId,
+      watchedSeconds,
+      completed,
+    }: {
+      lessonId: string;
+      watchedSeconds?: number;
+      completed?: boolean;
+    }) => {
+      // Check if progress exists
+      const existing = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+        filter: `lesson = "${lessonId}"`,
+        limit: 1,
+      });
+
+      const data: Partial<Progress> = {
+        lesson: lessonId,
+        lastWatched: new Date().toISOString(),
+      };
+
+      if (watchedSeconds !== undefined) {
+        data.watchedSeconds = watchedSeconds;
+      }
+
+      if (completed !== undefined) {
+        data.completed = completed;
+      }
+
+      if (existing.length > 0) {
+        return pb.collection(Collections.PROGRESS).update<Progress>(existing[0].id, data);
+      } else {
+        return pb.collection(Collections.PROGRESS).create<Progress>({
+          ...data,
+          completed: completed ?? false,
+          watchedSeconds: watchedSeconds ?? 0,
+        });
+      }
+    },
+    onSuccess: (_, { lessonId }) => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.lesson(lessonId) });
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+    },
+  });
+}
+
+// Mark lesson as complete
+export function useMarkLessonComplete() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      lessonId,
+      completed,
+    }: {
+      lessonId: string;
+      completed: boolean;
+    }) => {
+      // Check if progress exists
+      const existing = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+        filter: `lesson = "${lessonId}"`,
+        limit: 1,
+      });
+
+      const data = {
+        lesson: lessonId,
+        completed,
+        lastWatched: new Date().toISOString(),
+      };
+
+      if (existing.length > 0) {
+        return pb.collection(Collections.PROGRESS).update<Progress>(existing[0].id, data);
+      } else {
+        return pb.collection(Collections.PROGRESS).create<Progress>({
+          ...data,
+          watchedSeconds: 0,
+        });
+      }
+    },
+    onSuccess: (_, { lessonId }) => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.lesson(lessonId) });
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+      queryClient.invalidateQueries({ queryKey: courseKeys.all });
+    },
+  });
+}
+
+// Auto-update course status based on progress
+export function useUpdateCourseStatus() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (courseId: string) => {
+      // Get course progress
+      const modules = await pb.collection(Collections.MODULES).getFullList({
+        filter: `course = "${courseId}"`,
+      });
+
+      if (modules.length === 0) return;
+
+      const moduleIds = modules.map((m) => m.id);
+      const lessonFilter = moduleIds.map((id) => `module = "${id}"`).join(' || ');
+
+      const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
+        filter: lessonFilter,
+      });
+
+      if (lessons.length === 0) return;
+
+      const lessonIds = lessons.map((l) => l.id);
+      const progressFilter = lessonIds.map((id) => `lesson = "${id}"`).join(' || ');
+
+      const progress = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+        filter: progressFilter,
+      });
+
+      const completedCount = progress.filter((p) => p.completed).length;
+      const totalCount = lessons.length;
+
+      let status: 'not_started' | 'in_progress' | 'completed';
+      if (completedCount === 0) {
+        status = 'not_started';
+      } else if (completedCount === totalCount) {
+        status = 'completed';
+      } else {
+        status = 'in_progress';
+      }
+
+      await pb.collection(Collections.COURSES).update(courseId, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: courseKeys.all });
+    },
+  });
+}
