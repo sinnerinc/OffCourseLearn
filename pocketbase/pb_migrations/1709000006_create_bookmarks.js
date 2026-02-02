@@ -10,11 +10,9 @@ migrate((app) => {
         name: 'lesson',
         type: 'relation',
         required: true,
-        options: {
-          collectionId: lessons.id,
-          cascadeDelete: true,
-          maxSelect: 1,
-        },
+        collectionId: lessons.id,
+        cascadeDelete: true,
+        maxSelect: 1,
       },
       {
         name: 'timestamp',

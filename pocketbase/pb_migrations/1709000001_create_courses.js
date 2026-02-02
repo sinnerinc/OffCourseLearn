@@ -35,18 +35,17 @@ migrate((app) => {
       {
         name: 'status',
         type: 'select',
-        required: true,
-        options: { maxSelect: 1, values: ['not_started', 'in_progress', 'completed'] },
+        required: true,        
+        maxSelect: 1, 
+        values: ['not_started', 'in_progress', 'completed']
       },
       {
         name: 'tags',
         type: 'relation',
         required: false,
-        options: {
-          collectionId: tags.id,          // now safe because tags exists from previous migration
-          cascadeDelete: false,
-          maxSelect: null,
-        },
+        collectionId: tags.id,          // now safe because tags exists from previous migration        
+        cascadeDelete: false,
+        maxSelect: null,        
       },
     ],
     listRule:   '',

@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-migrate((app) => {
+migrate((app) => { //migrate up
   const collection = new Collection({
     name: 'tags',
     type: 'base',
@@ -25,7 +25,7 @@ migrate((app) => {
   });
 
   return app.save(collection);
-}, (app) => {
+}, (app) => { //migrate down
   const collection = app.findCollectionByNameOrId('tags');
   return app.delete(collection);
 });
