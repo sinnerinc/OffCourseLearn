@@ -4,7 +4,7 @@ Personal offline course learning tracker with video playback, progress tracking,
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14 (App Router) + TypeScript
+- **Frontend**: Next.js 16 (App Router) + TypeScript
 - **Backend**: PocketBase (SQLite-based)
 - **UI**: Tailwind CSS + shadcn/ui
 - **State Management**: TanStack Query (React Query)
