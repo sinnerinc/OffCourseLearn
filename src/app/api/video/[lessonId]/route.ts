@@ -111,7 +111,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Error streaming video:', error);
+    console.error('Error streaming video:', JSON.stringify(error, null, 2));
     return NextResponse.json(
       { error: 'Failed to stream video' },
       { status: 500 }

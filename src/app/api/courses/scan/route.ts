@@ -37,11 +37,11 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
       modules.push({
         title: 'Main',
         folderPath: dirPath,
-        sortOrder: 0,
+        sortOrder: 1,
         lessons: files.map((file, index) => ({
           title: extractFileName(file.name),
           filePath: path.join(dirPath, file.name),
-          sortOrder: index,
+          sortOrder: index + 1,
         })),
       });
     }
@@ -60,11 +60,11 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
         modules.push({
           title: extractFolderName(folder.name),
           folderPath,
-          sortOrder: i,
+          sortOrder: i + 1,
           lessons: videoFiles.map((file, index) => ({
             title: extractFileName(file.name),
             filePath: path.join(folderPath, file.name),
-            sortOrder: index,
+            sortOrder: index + 1,
           })),
         });
       }
@@ -87,11 +87,11 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
           modules.push({
             title: `${extractFolderName(folder.name)} - ${extractFolderName(subFolder.name)}`,
             folderPath: subFolderPath,
-            sortOrder: modules.length,
+            sortOrder: modules.length + 1,
             lessons: subVideoFiles.map((file, index) => ({
               title: extractFileName(file.name),
               filePath: path.join(subFolderPath, file.name),
-              sortOrder: index,
+              sortOrder: index + 1,
             })),
           });
         }
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(response);
   } catch (error) {
-    console.error('Error scanning course:', error);
+    console.error('Error scanning course:', JSON.stringify(error, null, 2));
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to scan course' },
       { status: 500 }

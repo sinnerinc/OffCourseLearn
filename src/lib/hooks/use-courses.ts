@@ -43,11 +43,15 @@ export function useCourses(filters: CourseFilters = {}) {
 
       const filter = filterParts.join(' && ');
 
-      const courses = await pb.collection(Collections.COURSES).getFullList<Course>({
-        filter: filter || undefined,
-        sort: '-updated',
+      const options: any = {
         expand: 'tags',
-      });
+      };
+
+      if (filter) {
+        options.filter = filter;
+      }
+
+      const courses = await pb.collection(Collections.COURSES).getFullList<Course>(options);
 
       return courses;
     },
