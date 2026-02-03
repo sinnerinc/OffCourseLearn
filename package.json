@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "pocketbase": "./pocketbase/pocketbase serve --http=127.0.0.1:8090",
-    "dev:all": "concurrently \"npm run pocketbase\" \"npm run dev\""
+    "dev:all": "concurrently \"npm run pocketbase\" \"npm run dev\"",
+    "docker:build": "./scripts/build-docker.sh",
+    "version:major": "./scripts/version.sh major",
+    "version:minor": "./scripts/version.sh minor",
+    "version:patch": "./scripts/version.sh patch"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",

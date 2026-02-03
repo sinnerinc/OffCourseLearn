@@ -23,6 +23,47 @@ npm run pocketbase  # Starts PocketBase on http://127.0.0.1:8090
 npm run dev         # Starts Next.js on http://localhost:3000
 ```
 
+## Docker Deployment
+
+```bash
+# Build Docker image
+npm run docker:build
+
+# Start services with Docker Compose
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop services
+docker-compose down
+```
+
+**Docker Build Notes:**
+- Uses Next.js standalone output mode (`next.config.js`)
+- Builds with `--webpack` flag to avoid Google Fonts optimization issues
+- Public assets are copied to standalone output for proper deployment
+- PocketBase runs via [muchobien/pocketbase-docker](https://github.com/muchobien/pocketbase-docker) image
+
+See [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md) for detailed instructions.
+
+## Versioning
+
+```bash
+# Bump version (patch/minor/major)
+npm run version:patch   # 0.1.0 -> 0.1.1
+npm run version:minor   # 0.1.0 -> 0.2.0
+npm run version:major   # 0.1.0 -> 1.0.0
+
+# Push changes and tags
+git push && git push --tags
+
+# Rebuild with new version
+npm run docker:build
+```
+
+See [scripts/README.md](scripts/README.md) for detailed usage.
+
 ## PocketBase Setup
 
 1. Download PocketBase for your platform from https://pocketbase.io/docs/

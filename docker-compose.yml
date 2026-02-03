@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # PocketBase service
+  pocketbase:
+    image: ghcr.io/muchobien/pocketbase:latest
+    container_name: offcourselearn-pocketbase
+    restart: unless-stopped
+    environment:
+      PB_HOST: 0.0.0.0
+      PB_PORT: 8090
+      # Optional: Uncomment and set for production
+      # PB_ADMIN_EMAIL: admin@yourdomain.com
+      # PB_ADMIN_PASSWORD: your-secure-password-here
+      # Optional: Generate with: openssl rand -hex 16
+      # ENCRYPTION: your-32-character-encryption-key
+      TZ: UTC
+    ports:
+      - "8090:8090"
+    volumes:
+      # Persist PocketBase data
+      - pb_data:/pb_data
+      # Mount migrations from project
+      - ./pocketbase/pb_migrations:/pb_migrations:ro
+      # Optional: Uncomment if you have public files or hooks
+      # - ./pocketbase/pb_public:/pb_public
+      # - ./pocketbase/pb_hooks:/pb_hooks
+    # Optional: Uncomment if using ENCRYPTION env var
+    # command: ["--encryptionEnv", "ENCRYPTION"]
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8090/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - offcourselearn-network
+
+  # OffCourseLearn Next.js application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: offcourselearn-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_POCKETBASE_URL=http://pocketbase:8090
+      # Internal PocketBase URL for server-side requests
+      - POCKETBASE_URL=http://pocketbase:8090
+    volumes:
+      # Mount course folders - adjust these paths to your local course directories
+      # Example: Map local course folders to container
+      - ${COURSES_PATH:-./courses}:/courses:ro
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    networks:
+      - offcourselearn-network
+
+networks:
+  offcourselearn-network:
+    driver: bridge
+
+volumes:
+  pb_data:
+    driver: local
