@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import packageJson from '../../../package.json';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -85,7 +86,7 @@ export default function SettingsPage() {
             <Info className="h-5 w-5 text-muted-foreground mt-0.5" />
             <div>
               <p className="font-medium">OffCourseLearn</p>
-              <p className="text-sm text-muted-foreground">Version 0.1.0</p>
+              <p className="text-sm text-muted-foreground">Version {packageJson.version}</p>
             </div>
           </div>
 
@@ -108,7 +109,7 @@ export default function SettingsPage() {
           <div className="text-sm text-muted-foreground">
             <p className="font-medium mb-1">Tech Stack:</p>
             <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Next.js 14 (App Router)</li>
+              <li>Next.js 16 (App Router)</li>
               <li>PocketBase (SQLite backend)</li>
               <li>Tailwind CSS + shadcn/ui</li>
               <li>TanStack Query</li>

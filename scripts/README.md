@@ -5,7 +5,7 @@ This directory contains scripts for building Docker images and managing applicat
 ## Scripts Overview
 
 ### `build-docker.sh`
-Builds the Docker image for OffCourseLearn with proper version tagging.
+Builds the Docker image for the Next.js application with proper version tagging.
 
 **Usage:**
 ```bash
@@ -26,12 +26,40 @@ npm run docker:build
 - Supports custom Docker registry via `DOCKER_REGISTRY` env var
 - Provides push commands for registry deployment
 
+### `build-docker-pocketbase.sh`
+Builds the custom PocketBase Docker image with baked-in database migrations.
+
+**Usage:**
+```bash
+# Build with version from package.json
+npm run docker:build:pocketbase
+# or
+./scripts/build-docker-pocketbase.sh
+
+# Build with custom tag
+./scripts/build-docker-pocketbase.sh v1.0.0
+```
+
+**Features:**
+- Based on muchobien/pocketbase:latest
+- Includes versioned database migrations from `pocketbase/pb_migrations/`
+- Migrations auto-apply on container startup
+- Same tagging and registry support as the app image
+
+### Building Both Images
+```bash
+# Build both PocketBase and App images together
+npm run docker:build:all
+```
+
 **With Docker Registry:**
 ```bash
-export DOCKER_REGISTRY=registry.example.com/myorg
-npm run docker:build
-docker push registry.example.com/myorg/offcourselearn:0.1.0
-docker push registry.example.com/myorg/offcourselearn:latest
+export DOCKER_REGISTRY=sinnerinc
+npm run docker:build:all
+docker push sinnerinc/offcourselearn-pocketbase:0.1.0
+docker push sinnerinc/offcourselearn-pocketbase:latest
+docker push sinnerinc/offcourselearn:0.1.0
+docker push sinnerinc/offcourselearn:latest
 ```
 
 ### `version.sh`
@@ -71,8 +99,8 @@ npm run version:major
 # Push changes and tags to remote
 git push && git push --tags
 
-# Rebuild Docker image with new version
-npm run docker:build
+# Rebuild Docker images with new version
+npm run docker:build:all
 ```
 
 ## Typical Workflow
@@ -87,12 +115,12 @@ git commit -m "feat: add new feature"
 npm run version:patch  # or minor/major
 git push && git push --tags
 
-# Build and deploy
-npm run docker:build
+# Build and deploy both images
+npm run docker:build:all
 docker-compose up -d
 ```
 
-### 2. Production Release
+### 2. Production Release to Docker Hub
 ```bash
 # Ensure working directory is clean
 git status
@@ -103,21 +131,24 @@ npm run version:minor
 # Push to repository
 git push && git push --tags
 
-# Build with registry
-export DOCKER_REGISTRY=your-registry.com/yourname
-npm run docker:build
+# Build both images with registry
+export DOCKER_REGISTRY=sinnerinc
+npm run docker:build:all
 
-# Push to registry
-docker push your-registry.com/yourname/offcourselearn:0.2.0
-docker push your-registry.com/yourname/offcourselearn:latest
+# Push both images to Docker Hub
+docker push sinnerinc/offcourselearn-pocketbase:0.2.0
+docker push sinnerinc/offcourselearn-pocketbase:latest
+docker push sinnerinc/offcourselearn:0.2.0
+docker push sinnerinc/offcourselearn:latest
 
-# Deploy to production server
-ssh production-server "docker-compose pull && docker-compose up -d"
+# End users can now deploy
+# docker-compose pull && docker-compose up -d
 ```
 
 ### 3. Quick Development Build
 ```bash
-# Build without versioning
+# Build both images without versioning
+./scripts/build-docker-pocketbase.sh dev
 ./scripts/build-docker.sh dev
 
 # Run locally
@@ -130,7 +161,9 @@ All scripts are available as npm commands:
 
 ```json
 {
-  "docker:build": "Build Docker image with current version",
+  "docker:build": "Build OffCourseLearn app Docker image with current version",
+  "docker:build:pocketbase": "Build PocketBase Docker image with migrations",
+  "docker:build:all": "Build both PocketBase and OffCourseLearn Docker images",
   "version:major": "Bump major version (breaking changes)",
   "version:minor": "Bump minor version (new features)",
   "version:patch": "Bump patch version (bug fixes)"

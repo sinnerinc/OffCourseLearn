@@ -28,13 +28,20 @@ export COURSES_PATH=/path/to/your/courses
 
 ### 2. Build and Run
 
+#### For Development (building images)
+
 Using npm scripts (recommended):
 
 ```bash
-# Build the Docker image
-npm run docker:build
+# Build both Docker images (PocketBase + App)
+npm run docker:build:all
+
+# Or build individually
+npm run docker:build:pocketbase  # PocketBase with migrations
+npm run docker:build             # Next.js app
 
 # Or build with a custom tag
+./scripts/build-docker-pocketbase.sh v1.0.0
 ./scripts/build-docker.sh v1.0.0
 
 # Start the services
@@ -44,10 +51,20 @@ docker-compose up -d
 docker-compose logs -f
 ```
 
-Or using docker-compose directly:
+#### For End Users (pulling pre-built images)
+
+End users can pull and run pre-built images from the registry:
 
 ```bash
-docker-compose up -d --build
+# Pull the latest images (done automatically by docker-compose)
+docker pull sinnerinc/offcourselearn-pocketbase:alpha
+docker pull sinnerinc/offcourselearn:alpha
+
+# Start the services
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
 ```
 
 The application will be available at:
@@ -91,12 +108,20 @@ After versioning, push changes and tags:
 git push && git push --tags
 ```
 
-Then rebuild the Docker image with the new version:
+Then rebuild both Docker images with the new version:
 ```bash
+npm run docker:build:all
+```
+
+Or build them separately:
+```bash
+npm run docker:build:pocketbase
 npm run docker:build
 ```
 
 ## Docker Build Configuration
+
+### Next.js App Image (`Dockerfile`)
 
 The Dockerfile uses Next.js standalone output mode for optimized production builds. This is configured in `next.config.js`:
 
@@ -107,12 +132,28 @@ const nextConfig = {
 };
 ```
 
-### Build Optimizations
+**Build Optimizations:**
 
 1. **Multi-stage build**: Separates dependencies, build, and runtime stages for smaller image size
 2. **Webpack build mode**: Uses `--webpack` flag to avoid Google Fonts optimization issues
 3. **Standalone output**: Creates a minimal production build with only necessary files
 4. **Public assets handling**: Copies static files to standalone output for proper deployment
+
+### PocketBase Image (`Dockerfile.pocketbase`)
+
+The custom PocketBase image extends the official muchobien/pocketbase image and includes versioned database migrations:
+
+```dockerfile
+FROM ghcr.io/muchobien/pocketbase:latest
+COPY pocketbase/pb_migrations /pb_migrations
+```
+
+**Key Features:**
+
+1. **Versioned migrations**: Database schema migrations are baked into the image
+2. **Auto-migration on startup**: PocketBase automatically applies migrations when the container starts
+3. **No volume mount needed**: Migrations are included in the image, not mounted from the host
+4. **Easy updates**: New schema versions are deployed by pushing a new image
 
 ### `.dockerignore` Configuration
 
@@ -171,9 +212,10 @@ For production:
 
 The docker-compose.yml defines the following volumes:
 
-1. **pb_data**: Persists PocketBase database and files
-2. **pb_migrations**: PocketBase migrations (read-only)
-3. **courses**: Mount your local course video directories (read-only)
+1. **pb_data**: Persists PocketBase database and files (named volume)
+2. **courses**: Mount your local course video directories (bind mount, read-only)
+
+**Note:** Migrations are baked into the PocketBase image and don't need to be mounted.
 
 ### Network
 
@@ -219,18 +261,33 @@ server {
 
 ## Docker Registry
 
-To push images to a Docker registry:
+### Pushing to Docker Hub
+
+To push images to Docker Hub:
 
 ```bash
-# Set registry URL
-export DOCKER_REGISTRY=your-registry.com/yourname
+# Login to Docker Hub
+docker login
 
-# Build and tag with registry
-npm run docker:build
+# Set registry (your Docker Hub username)
+export DOCKER_REGISTRY=sinnerinc
 
-# Push to registry
-docker push your-registry.com/yourname/offcourselearn:latest
-docker push your-registry.com/yourname/offcourselearn:0.1.0
+# Build both images with registry tags
+npm run docker:build:all
+
+# Push both images to Docker Hub
+docker push sinnerinc/offcourselearn-pocketbase:latest
+docker push sinnerinc/offcourselearn-pocketbase:0.1.0
+docker push sinnerinc/offcourselearn:latest
+docker push sinnerinc/offcourselearn:0.1.0
+```
+
+End users can then pull the images:
+
+```bash
+docker pull sinnerinc/offcourselearn-pocketbase:alpha
+docker pull sinnerinc/offcourselearn:alpha
+docker-compose up -d
 ```
 
 ## Troubleshooting
@@ -259,8 +316,9 @@ docker-compose logs pocketbase
 ```
 
 Common issues:
-- Migrations folder not properly mounted
 - Data directory permissions issues
+- Port 8090 already in use
+- Corrupted database (restore from backup)
 
 ### Cannot access video files
 
@@ -359,35 +417,39 @@ docker stats offcourselearn-app offcourselearn-pocketbase
 
 ## Updating
 
-### Update Application
+### Update Application and Database
+
+For developers (building from source):
 
 ```bash
 # Pull latest code
 git pull
 
-# Version the app (optional)
+# Version the app and database schema (optional)
 npm run version:patch
 
-# Rebuild with new version
-npm run docker:build
+# Rebuild both images with new version
+npm run docker:build:all
+
+# Push to Docker Hub
+docker push sinnerinc/offcourselearn-pocketbase:latest
+docker push sinnerinc/offcourselearn:latest
 
 # Restart services
 docker-compose up -d
 ```
 
-### Update PocketBase
-
-PocketBase is automatically updated when you pull the latest Docker image:
+For end users (pulling pre-built images):
 
 ```bash
-# Pull latest PocketBase image
-docker-compose pull pocketbase
+# Pull latest images
+docker-compose pull
 
-# Restart service
-docker-compose up -d pocketbase
+# Restart services with new images
+docker-compose up -d
+
+# Or in one command
+docker-compose pull && docker-compose up -d
 ```
 
-To use a specific PocketBase version, update the image tag in `docker-compose.yml`:
-```yaml
-image: ghcr.io/muchobien/pocketbase:0.21.1
-```
+**Note:** Database migrations are included in the PocketBase image and will auto-apply on startup when updating to a new version.

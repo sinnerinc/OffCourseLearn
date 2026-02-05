@@ -3,7 +3,7 @@ version: '3.8'
 services:
   # PocketBase service
   pocketbase:
-    image: ghcr.io/muchobien/pocketbase:latest
+    image: sinnerinc/offcourselearn-pocketbase:alpha
     container_name: offcourselearn-pocketbase
     restart: unless-stopped
     environment:
@@ -15,13 +15,12 @@ services:
       # Optional: Generate with: openssl rand -hex 16
       # ENCRYPTION: your-32-character-encryption-key
       TZ: UTC
-    ports:
-      - "8090:8090"
+    # Uncomment to get access to underlying pocketbase instance
+    # ports:
+    #   - "8090:8090"
     volumes:
       # Persist PocketBase data
       - pb_data:/pb_data
-      # Mount migrations from project
-      - ./pocketbase/pb_migrations:/pb_migrations:ro
       # Optional: Uncomment if you have public files or hooks
       # - ./pocketbase/pb_public:/pb_public
       # - ./pocketbase/pb_hooks:/pb_hooks
@@ -38,18 +37,22 @@ services:
 
   # OffCourseLearn Next.js application
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: sinnerinc/offcourselearn:alpha
     container_name: offcourselearn-app
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_POCKETBASE_URL=http://pocketbase:8090
-      # Internal PocketBase URL for server-side requests
+      # Internal PocketBase URL for server-side requests (inside Docker network)
       - POCKETBASE_URL=http://pocketbase:8090
+      # Public PocketBase URL for client-side requests (from browser)
+      # IMPORTANT: Set this to the URL your browser can reach
+      # Examples:
+      #   - http://localhost:8090 (for local access)
+      #   - http://your-server-ip:8090 (for remote access)
+      #   - https://api.yourdomain.com (if using reverse proxy)
+      - NEXT_PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://localhost:8090}
     volumes:
       # Mount course folders - adjust these paths to your local course directories
       # Example: Map local course folders to container

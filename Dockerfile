@@ -45,6 +45,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
+# Create courses directory for volume mount
+RUN mkdir -p /courses && chown nextjs:nodejs /courses
+
 # Copy necessary files from builder
 # Copy public assets from standalone output (includes static files)
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/public ./public

@@ -26,8 +26,12 @@ npm run dev         # Starts Next.js on http://localhost:3000
 ## Docker Deployment
 
 ```bash
-# Build Docker image
-npm run docker:build
+# Build Docker images (both PocketBase + App)
+npm run docker:build:all
+
+# Or build individually
+npm run docker:build:pocketbase  # Custom PocketBase with migrations
+npm run docker:build             # Next.js app
 
 # Start services with Docker Compose
 docker-compose up -d
@@ -40,10 +44,10 @@ docker-compose down
 ```
 
 **Docker Build Notes:**
-- Uses Next.js standalone output mode (`next.config.js`)
-- Builds with `--webpack` flag to avoid Google Fonts optimization issues
+- **Next.js App**: Uses standalone output mode with `--webpack` flag for Google Fonts compatibility
+- **PocketBase**: Custom image based on [muchobien/pocketbase-docker](https://github.com/muchobien/pocketbase-docker) with baked-in migrations
 - Public assets are copied to standalone output for proper deployment
-- PocketBase runs via [muchobien/pocketbase-docker](https://github.com/muchobien/pocketbase-docker) image
+- Database migrations auto-apply on PocketBase startup
 
 See [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md) for detailed instructions.
 
