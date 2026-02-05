@@ -39,6 +39,7 @@ import {
   useCourseProgress,
   useDeleteCourse,
 } from '@/lib/hooks';
+import type { Progress, CourseStatus, Tag, ModuleWithLessons, LessonWithProgress } from '@/types';
 
 interface CourseDetailPageProps {
   params: Promise<{ courseId: string }>;
@@ -90,7 +91,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
 
     for (const mod of modules) {
       for (const lesson of mod.lessons) {
-        const progress = progressData?.progress.find((p) => p.lesson === lesson.id);
+        const progress = progressData?.progress.find((p: Progress) => p.lesson === lesson.id);
         if (!progress?.completed) {
           return lesson;
         }
@@ -151,8 +152,8 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
-            <Badge className={statusColors[course.status]}>
-              {statusLabels[course.status]}
+            <Badge className={statusColors[course.status as CourseStatus]}>
+              {statusLabels[course.status as CourseStatus]}
             </Badge>
           </div>
           {course.description && (
@@ -160,7 +161,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
           )}
           {course.expand?.tags && course.expand.tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {course.expand.tags.map((tag) => (
+              {course.expand.tags.map((tag: Tag) => (
                 <Badge
                   key={tag.id}
                   variant="outline"
@@ -242,14 +243,14 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
             </div>
           ) : modules && modules.length > 0 ? (
             <LessonList
-              modules={modules.map((mod) => ({
+              modules={modules.map((mod: ModuleWithLessons) => ({
                 ...mod,
-                lessons: mod.lessons.map((lesson) => ({
+                lessons: mod.lessons?.map((lesson: LessonWithProgress) => ({
                   ...lesson,
                   progress: progressData?.progress.find(
-                    (p) => p.lesson === lesson.id
+                    (p: Progress) => p.lesson === lesson.id
                   ),
-                })),
+                })) || [],
               }))}
               courseId={courseId}
             />

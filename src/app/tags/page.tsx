@@ -150,7 +150,7 @@ export default function TagsPage() {
         </div>
       ) : tags && tags.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {tags.map((tag) => (
+          {tags.map((tag: Tag) => (
             <Card key={tag.id} className="group">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">

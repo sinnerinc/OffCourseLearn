@@ -1,11 +1,10 @@
 import PocketBase from 'pocketbase';
 
-// Cache for runtime config
+// Cache for runtime config URL
 let cachedPocketBaseUrl: string | null = null;
-let configPromise: Promise<string> | null = null;
 
-// Get PocketBase URL with runtime support for Docker deployments
-async function getPocketBaseUrl(): Promise<string> {
+// Fetch runtime config synchronously on first load (blocks initial render briefly)
+function getPocketBaseUrl(): string {
   // Server-side: use internal Docker network URL or env var
   if (typeof window === 'undefined') {
     return process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090';
@@ -16,35 +15,37 @@ async function getPocketBaseUrl(): Promise<string> {
     return cachedPocketBaseUrl;
   }
 
-  // If already fetching, return existing promise
-  if (configPromise) {
-    return configPromise;
+  // Try to get URL from window global (set by initial config fetch)
+  if (typeof (window as any).__POCKETBASE_URL__ === 'string') {
+    cachedPocketBaseUrl = (window as any).__POCKETBASE_URL__;
+    return cachedPocketBaseUrl!;
   }
 
-  // Fetch runtime config from API endpoint
-  configPromise = fetch('/api/config')
-    .then(res => res.json())
-    .then(data => {
+  // Fallback: fetch config synchronously using XMLHttpRequest
+  // This blocks but only happens once on first load
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/config', false); // synchronous
+    xhr.send(null);
+    if (xhr.status === 200) {
+      const data = JSON.parse(xhr.responseText);
       cachedPocketBaseUrl = data.pocketbaseUrl;
+      (window as any).__POCKETBASE_URL__ = cachedPocketBaseUrl;
       return cachedPocketBaseUrl!;
-    })
-    .catch(() => {
-      // Fallback if config endpoint fails
-      cachedPocketBaseUrl = 'http://127.0.0.1:8090';
-      return cachedPocketBaseUrl;
-    })
-    .finally(() => {
-      configPromise = null;
-    });
+    }
+  } catch {
+    // Ignore errors, use fallback
+  }
 
-  return configPromise;
+  // Final fallback
+  cachedPocketBaseUrl = 'http://127.0.0.1:8090';
+  return cachedPocketBaseUrl;
 }
 
 // Client-side singleton
 let clientInstance: PocketBase | null = null;
-let clientInitPromise: Promise<PocketBase> | null = null;
 
-export function getPocketBase(): PocketBase | Promise<PocketBase> {
+export function getPocketBase(): PocketBase {
   if (typeof window === 'undefined') {
     // Server-side: create new instance each time
     const url = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090';
@@ -56,29 +57,19 @@ export function getPocketBase(): PocketBase | Promise<PocketBase> {
     return clientInstance;
   }
 
-  // If already initializing, return existing promise
-  if (clientInitPromise) {
-    return clientInitPromise;
-  }
-
   // Initialize client with runtime URL
-  clientInitPromise = getPocketBaseUrl().then(url => {
-    clientInstance = new PocketBase(url);
+  const url = getPocketBaseUrl();
+  clientInstance = new PocketBase(url);
 
-    // Load auth from localStorage if available
-    clientInstance.authStore.loadFromCookie(document.cookie);
+  // Load auth from localStorage if available
+  clientInstance.authStore.loadFromCookie(document.cookie);
 
-    // Update cookie on auth change
-    clientInstance.authStore.onChange(() => {
-      document.cookie = clientInstance!.authStore.exportToCookie({ httpOnly: false });
-    });
-
-    return clientInstance;
-  }).finally(() => {
-    clientInitPromise = null;
+  // Update cookie on auth change
+  clientInstance.authStore.onChange(() => {
+    document.cookie = clientInstance!.authStore.exportToCookie({ httpOnly: false });
   });
 
-  return clientInitPromise;
+  return clientInstance;
 }
 
 // Server-side instance for API routes

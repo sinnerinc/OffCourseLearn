@@ -36,6 +36,7 @@ import {
   useCourseProgress,
   useUpdateCourseStatus,
 } from '@/lib/hooks';
+import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
 
 interface LessonPageProps {
   params: Promise<{ courseId: string; lessonId: string }>;
@@ -347,14 +348,14 @@ export default function LessonPage({ params }: LessonPageProps) {
               <CardContent className="max-h-[calc(100vh-200px)] overflow-y-auto">
                 {modules ? (
                   <LessonList
-                    modules={modules.map((mod) => ({
+                    modules={modules.map((mod: ModuleWithLessons) => ({
                       ...mod,
-                      lessons: mod.lessons.map((l) => ({
+                      lessons: mod.lessons?.map((l: LessonWithProgress) => ({
                         ...l,
                         progress: courseProgress?.progress.find(
-                          (p) => p.lesson === l.id
+                          (p: Progress) => p.lesson === l.id
                         ),
-                      })),
+                      })) || [],
                     }))}
                     courseId={courseId}
                     currentLessonId={lessonId}
