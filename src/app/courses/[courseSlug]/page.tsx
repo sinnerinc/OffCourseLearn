@@ -42,7 +42,7 @@ import {
 import type { Progress, CourseStatus, Tag, ModuleWithLessons, LessonWithProgress } from '@/types';
 
 interface CourseDetailPageProps {
-  params: Promise<{ courseId: string }>;
+  params: Promise<{ courseSlug: string }>;
 }
 
 const statusColors = {
@@ -58,19 +58,19 @@ const statusLabels = {
 };
 
 export default function CourseDetailPage({ params }: CourseDetailPageProps) {
-  const { courseId } = use(params);
+  const { courseSlug } = use(params);
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
 
-  const { data: course, isLoading: courseLoading } = useCourse(courseId);
-  const { data: modules, isLoading: modulesLoading } = useCourseModules(courseId);
-  const { data: progressData } = useCourseProgress(courseId);
+  const { data: course, isLoading: courseLoading } = useCourse(courseSlug);
+  const { data: modules, isLoading: modulesLoading } = useCourseModules(course?.id || '');
+  const { data: progressData } = useCourseProgress(course?.id || '');
   const deleteCourse = useDeleteCourse();
 
   const handleDelete = async () => {
     try {
-      await deleteCourse.mutateAsync(courseId);
+      await deleteCourse.mutateAsync(course!.id);
       toast({
         title: 'Course deleted',
         description: 'The course has been deleted successfully.',
@@ -179,7 +179,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
 
         <div className="flex items-center gap-2">
           {startLesson && (
-            <Link href={`/courses/${courseId}/lessons/${startLesson.id}`}>
+            <Link href={`/courses/${courseSlug}/lessons/${startLesson.slug}`}>
               <Button>
                 <Play className="h-4 w-4 mr-2" />
                 {progressData && progressData.completedLessons > 0
@@ -252,7 +252,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                   ),
                 })) || [],
               }))}
-              courseId={courseId}
+              courseSlug={courseSlug}
             />
           ) : (
             <p className="text-muted-foreground text-center py-8">

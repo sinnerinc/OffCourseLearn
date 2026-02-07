@@ -10,6 +10,7 @@ export interface Tag extends RecordModel {
 
 export interface Course extends RecordModel {
   title: string;
+  slug: string;
   description?: string;
   folderPath: string;
   thumbnailPath?: string;
@@ -33,6 +34,7 @@ export interface Module extends RecordModel {
 
 export interface Lesson extends RecordModel {
   title: string;
+  slug: string;
   filePath: string;
   duration?: number;
   sortOrder: number;

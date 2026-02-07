@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { getServerPocketBase, Collections } from '@/lib/pocketbase';
 import { extractFolderName, extractFileName, isVideoFile, sortByNumber } from '@/lib/utils';
+import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import type { ScanCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
 
 interface ScannedModule {
@@ -145,14 +146,22 @@ export async function POST(request: NextRequest) {
     // Create course in PocketBase
     const pb = getServerPocketBase();
 
+    // Generate unique course slug
+    const courseTitle = title || extractFolderName(folderPath);
+    const existingCourses = await pb.collection(Collections.COURSES).getFullList<Course>({ fields: 'slug' });
+    const existingCourseSlugs = new Set(existingCourses.map((c) => c.slug));
+    const courseSlug = ensureUniqueSlug(generateSlug(courseTitle), existingCourseSlugs);
+
     // Create course
     const course = await pb.collection(Collections.COURSES).create<Course>({
-      title: title || extractFolderName(folderPath),
+      title: courseTitle,
+      slug: courseSlug,
       folderPath,
       status: 'not_started',
     });
 
     let totalLessons = 0;
+    const courseLessonSlugs = new Set<string>();
 
     // Create modules and lessons
     for (const scannedModule of scannedModules) {
@@ -164,8 +173,12 @@ export async function POST(request: NextRequest) {
       });
 
       for (const scannedLesson of scannedModule.lessons) {
+        const lessonSlug = ensureUniqueSlug(generateSlug(scannedLesson.title), courseLessonSlugs);
+        courseLessonSlugs.add(lessonSlug);
+
         await pb.collection(Collections.LESSONS).create<Lesson>({
           title: scannedLesson.title,
+          slug: lessonSlug,
           filePath: scannedLesson.filePath,
           sortOrder: scannedLesson.sortOrder,
           module: createdModule.id,

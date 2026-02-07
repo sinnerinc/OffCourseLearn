@@ -42,7 +42,7 @@ export function CourseCard({
   const displayTags = tags.length > 0 ? tags : (course.expand?.tags || []);
 
   return (
-    <Link href={`/courses/${course.id}`}>
+    <Link href={`/courses/${course.slug}`}>
       <Card className={cn('hover:shadow-md transition-shadow cursor-pointer h-full', className)}>
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between gap-2">

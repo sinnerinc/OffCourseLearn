@@ -7,24 +7,25 @@ import type { Lesson, Module, Course } from '@/types';
 // Query keys
 export const lessonKeys = {
   all: ['lessons'] as const,
-  detail: (id: string) => [...lessonKeys.all, 'detail', id] as const,
+  detail: (courseId: string, slug: string) => [...lessonKeys.all, 'detail', courseId, slug] as const,
   navigation: (id: string) => [...lessonKeys.all, 'navigation', id] as const,
 };
 
-// Fetch a single lesson with expanded relations
-export function useLesson(lessonId: string) {
+// Fetch a single lesson by slug within a course
+export function useLesson(lessonSlug: string, courseId: string) {
   const pb = getPocketBase();
 
   return useQuery({
-    queryKey: lessonKeys.detail(lessonId),
+    queryKey: lessonKeys.detail(courseId, lessonSlug),
     queryFn: async () => {
-      const lesson = await pb.collection(Collections.LESSONS).getOne<Lesson>(lessonId, {
-        expand: 'module.course',
-      });
+      const lesson = await pb.collection(Collections.LESSONS).getFirstListItem<Lesson>(
+        `slug = "${lessonSlug}" && module.course = "${courseId}"`,
+        { expand: 'module.course' }
+      );
 
       return lesson;
     },
-    enabled: !!lessonId,
+    enabled: !!lessonSlug && !!courseId,
   });
 }
 

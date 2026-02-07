@@ -22,6 +22,7 @@ import { BookmarkList } from '@/components/bookmark-list';
 import { LessonList } from '@/components/lesson-list';
 import { useToast } from '@/components/ui/use-toast';
 import {
+  useCourse,
   useLesson,
   useLessonNavigation,
   useLessonProgress,
@@ -39,28 +40,32 @@ import {
 import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
 
 interface LessonPageProps {
-  params: Promise<{ courseId: string; lessonId: string }>;
+  params: Promise<{ courseSlug: string; lessonSlug: string }>;
 }
 
 export default function LessonPage({ params }: LessonPageProps) {
-  const { courseId, lessonId } = use(params);
+  const { courseSlug, lessonSlug } = use(params);
   const router = useRouter();
   const { toast } = useToast();
   const videoTimeRef = useRef(0);
 
   const [noteContent, setNoteContent] = useState('');
 
-  const { data: lesson, isLoading: lessonLoading } = useLesson(lessonId);
+  const { data: course } = useCourse(courseSlug);
+  const { data: lesson, isLoading: lessonLoading } = useLesson(lessonSlug, course?.id || '');
+
+  const lessonId = lesson?.id || '';
+
   const { data: progress } = useLessonProgress(lessonId);
   const { data: note } = useLessonNote(lessonId);
   const { data: bookmarks } = useLessonBookmarks(lessonId);
   const { data: navigation } = useLessonNavigation(
     lessonId,
     lesson?.module || '',
-    courseId
+    course?.id || ''
   );
-  const { data: modules } = useCourseModules(courseId);
-  const { data: courseProgress } = useCourseProgress(courseId);
+  const { data: modules } = useCourseModules(course?.id || '');
+  const { data: courseProgress } = useCourseProgress(course?.id || '');
 
   const updateProgress = useUpdateProgress();
   const markComplete = useMarkLessonComplete();
@@ -93,7 +98,7 @@ export default function LessonPage({ params }: LessonPageProps) {
           { lessonId, completed: true },
           {
             onSuccess: () => {
-              updateCourseStatus.mutate(courseId);
+              updateCourseStatus.mutate(course?.id || '');
               toast({
                 title: 'Lesson completed!',
                 description: 'Great progress! Keep learning.',
@@ -103,7 +108,7 @@ export default function LessonPage({ params }: LessonPageProps) {
         );
       }
     },
-    [lessonId, progress?.completed, updateProgress, markComplete, updateCourseStatus, courseId, toast]
+    [lessonId, progress?.completed, updateProgress, markComplete, updateCourseStatus, course?.id, toast]
   );
 
   // Handle video ended
@@ -113,7 +118,7 @@ export default function LessonPage({ params }: LessonPageProps) {
         { lessonId, completed: true },
         {
           onSuccess: () => {
-            updateCourseStatus.mutate(courseId);
+            updateCourseStatus.mutate(course?.id || '');
           },
         }
       );
@@ -122,10 +127,10 @@ export default function LessonPage({ params }: LessonPageProps) {
     // Auto-advance to next lesson
     if (navigation?.next) {
       setTimeout(() => {
-        router.push(`/courses/${courseId}/lessons/${navigation.next!.id}`);
+        router.push(`/courses/${courseSlug}/lessons/${navigation.next!.slug}`);
       }, 1500);
     }
-  }, [lessonId, courseId, progress?.completed, navigation?.next, markComplete, updateCourseStatus, router]);
+  }, [lessonId, courseSlug, course?.id, progress?.completed, navigation?.next, markComplete, updateCourseStatus, router]);
 
   // Handle manual complete toggle
   const handleToggleComplete = useCallback(() => {
@@ -133,11 +138,11 @@ export default function LessonPage({ params }: LessonPageProps) {
       { lessonId, completed: !progress?.completed },
       {
         onSuccess: () => {
-          updateCourseStatus.mutate(courseId);
+          updateCourseStatus.mutate(course?.id || '');
         },
       }
     );
-  }, [lessonId, progress?.completed, markComplete, updateCourseStatus, courseId]);
+  }, [lessonId, progress?.completed, markComplete, updateCourseStatus, course?.id]);
 
   // Handle note save
   const handleNoteSave = useCallback(() => {
@@ -203,7 +208,7 @@ export default function LessonPage({ params }: LessonPageProps) {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <h3 className="text-lg font-semibold mb-2">Lesson not found</h3>
-            <Link href={`/courses/${courseId}`}>
+            <Link href={`/courses/${courseSlug}`}>
               <Button>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Course
@@ -224,7 +229,7 @@ export default function LessonPage({ params }: LessonPageProps) {
       <div className="border-b">
         <div className="container flex items-center justify-between h-14">
           <Link
-            href={`/courses/${courseId}`}
+            href={`/courses/${courseSlug}`}
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 mr-1" />
@@ -281,7 +286,7 @@ export default function LessonPage({ params }: LessonPageProps) {
             {/* Navigation */}
             <div className="flex items-center justify-between">
               {navigation?.prev ? (
-                <Link href={`/courses/${courseId}/lessons/${navigation.prev.id}`}>
+                <Link href={`/courses/${courseSlug}/lessons/${navigation.prev.slug}`}>
                   <Button variant="outline">
                     <ChevronLeft className="h-4 w-4 mr-1" />
                     Previous
@@ -292,7 +297,7 @@ export default function LessonPage({ params }: LessonPageProps) {
               )}
 
               {navigation?.next ? (
-                <Link href={`/courses/${courseId}/lessons/${navigation.next.id}`}>
+                <Link href={`/courses/${courseSlug}/lessons/${navigation.next.slug}`}>
                   <Button variant="outline">
                     Next
                     <ChevronRight className="h-4 w-4 ml-1" />
@@ -357,8 +362,8 @@ export default function LessonPage({ params }: LessonPageProps) {
                         ),
                       })) || [],
                     }))}
-                    courseId={courseId}
-                    currentLessonId={lessonId}
+                    courseSlug={courseSlug}
+                    currentLessonSlug={lessonSlug}
                   />
                 ) : (
                   <Skeleton className="h-64 w-full" />

@@ -20,15 +20,15 @@ interface LessonListProps {
       progress?: ProgressType;
     })[];
   })[];
-  courseId: string;
-  currentLessonId?: string;
+  courseSlug: string;
+  currentLessonSlug?: string;
   className?: string;
 }
 
 export function LessonList({
   modules,
-  courseId,
-  currentLessonId,
+  courseSlug,
+  currentLessonSlug,
   className,
 }: LessonListProps) {
   // Calculate progress for each module
@@ -41,8 +41,8 @@ export function LessonList({
   // Find default open modules (current lesson's module or first incomplete)
   const defaultOpenModules = modules
     .filter((mod, idx) => {
-      if (currentLessonId) {
-        return mod.lessons.some((l) => l.id === currentLessonId);
+      if (currentLessonSlug) {
+        return mod.lessons.some((l) => l.slug === currentLessonSlug);
       }
       return moduleProgress[idx].percent < 100;
     })
@@ -75,7 +75,7 @@ export function LessonList({
             <div className="space-y-1 pl-2">
               {module.lessons.map((lesson) => {
                 const isCompleted = lesson.progress?.completed;
-                const isCurrent = lesson.id === currentLessonId;
+                const isCurrent = lesson.slug === currentLessonSlug;
                 const watchedPercent =
                   lesson.duration && lesson.progress?.watchedSeconds
                     ? Math.round((lesson.progress.watchedSeconds / lesson.duration) * 100)
@@ -84,7 +84,7 @@ export function LessonList({
                 return (
                   <Link
                     key={lesson.id}
-                    href={`/courses/${courseId}/lessons/${lesson.id}`}
+                    href={`/courses/${courseSlug}/lessons/${lesson.slug}`}
                   >
                     <div
                       className={cn(

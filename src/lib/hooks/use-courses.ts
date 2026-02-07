@@ -10,8 +10,8 @@ export const courseKeys = {
   lists: () => [...courseKeys.all, 'list'] as const,
   list: (filters: CourseFilters) => [...courseKeys.lists(), filters] as const,
   details: () => [...courseKeys.all, 'detail'] as const,
-  detail: (id: string) => [...courseKeys.details(), id] as const,
-  modules: (courseId: string) => [...courseKeys.detail(courseId), 'modules'] as const,
+  detail: (slug: string) => [...courseKeys.details(), slug] as const,
+  modules: (courseId: string) => [...courseKeys.all, 'modules', courseId] as const,
 };
 
 export const tagKeys = {
@@ -58,20 +58,21 @@ export function useCourses(filters: CourseFilters = {}) {
   });
 }
 
-// Fetch a single course with modules and lessons
-export function useCourse(courseId: string) {
+// Fetch a single course by slug
+export function useCourse(courseSlug: string) {
   const pb = getPocketBase();
 
   return useQuery({
-    queryKey: courseKeys.detail(courseId),
+    queryKey: courseKeys.detail(courseSlug),
     queryFn: async () => {
-      const course = await pb.collection(Collections.COURSES).getOne<Course>(courseId, {
-        expand: 'tags',
-      });
+      const course = await pb.collection(Collections.COURSES).getFirstListItem<Course>(
+        `slug = "${courseSlug}"`,
+        { expand: 'tags' }
+      );
 
       return course;
     },
-    enabled: !!courseId,
+    enabled: !!courseSlug,
   });
 }
 
@@ -126,8 +127,8 @@ export function useUpdateCourse() {
     }) => {
       return pb.collection(Collections.COURSES).update<Course>(courseId, data);
     },
-    onSuccess: (_, { courseId }) => {
-      queryClient.invalidateQueries({ queryKey: courseKeys.detail(courseId) });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: courseKeys.details() });
       queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
     },
   });
