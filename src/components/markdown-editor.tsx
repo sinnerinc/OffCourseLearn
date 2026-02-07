@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,15 +29,28 @@ export function MarkdownEditor({
   autoSaveDelay = 2000,
 }: MarkdownEditorProps) {
   const [activeTab, setActiveTab] = useState<string>('write');
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Debounced save
-  const debouncedSave = useCallback(
-    debounce(() => {
-      onSave?.();
-    }, autoSaveDelay),
-    [onSave, autoSaveDelay]
+  // Keep a ref to the latest onSave so the debounced function
+  // always calls the current version without being recreated
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
+
+  // Stable debounced save — only recreated if autoSaveDelay changes
+  const debouncedSave = useMemo(
+    () =>
+      debounce(() => {
+        onSaveRef.current?.();
+      }, autoSaveDelay),
+    [autoSaveDelay]
   );
+
+  // Cancel pending debounce on unmount
+  useEffect(() => {
+    return () => debouncedSave.cancel();
+  }, [debouncedSave]);
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
