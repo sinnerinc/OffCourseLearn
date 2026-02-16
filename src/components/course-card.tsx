@@ -39,7 +39,8 @@ export function CourseCard({
   className,
 }: CourseCardProps) {
   const progressPercent = lessonsCount > 0 ? Math.round((completedLessons / lessonsCount) * 100) : 0;
-  const displayTags = tags.length > 0 ? tags : (course.expand?.tags || []);
+  const expandedTags = Array.isArray(course.expand?.tags) ? course.expand.tags : [];
+  const displayTags = tags.length > 0 ? tags : expandedTags;
 
   return (
     <Link href={`/courses/${course.slug}`}>

@@ -38,7 +38,12 @@ import {
   useCourseModules,
   useCourseProgress,
   useDeleteCourse,
+  useUpdateCourse,
+  useTags,
 } from '@/lib/hooks';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { Progress, CourseStatus, Tag, ModuleWithLessons, LessonWithProgress } from '@/types';
 
 interface CourseDetailPageProps {
@@ -62,11 +67,58 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+  const [showEditDialog, setShowEditDialog] = React.useState(false);
+  const [editTitle, setEditTitle] = React.useState('');
+  const [editTags, setEditTags] = React.useState<string[]>([]);
 
   const { data: course, isLoading: courseLoading } = useCourse(courseSlug);
   const { data: modules, isLoading: modulesLoading } = useCourseModules(course?.id || '');
   const { data: progressData } = useCourseProgress(course?.id || '');
+  const { data: allTags } = useTags();
   const deleteCourse = useDeleteCourse();
+  const updateCourse = useUpdateCourse();
+
+  const handleOpenEdit = () => {
+    if (!course) return;
+    setEditTitle(course.title);
+    setEditTags(course.tags || []);
+    setShowEditDialog(true);
+  };
+
+  const handleEditSubmit = async () => {
+    if (!course) return;
+    if (!editTitle.trim()) {
+      toast({
+        title: 'Error',
+        description: 'Course name cannot be empty.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    try {
+      await updateCourse.mutateAsync({
+        courseId: course.id,
+        data: { title: editTitle.trim(), tags: editTags },
+      });
+      toast({
+        title: 'Course updated',
+        description: 'The course has been updated successfully.',
+      });
+      setShowEditDialog(false);
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to update course.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const toggleTag = (tagId: string) => {
+    setEditTags((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  };
 
   const handleDelete = async () => {
     try {
@@ -196,7 +248,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled>
+              <DropdownMenuItem onClick={handleOpenEdit}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Course
               </DropdownMenuItem>
@@ -261,6 +313,64 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Edit Course Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Course</DialogTitle>
+            <DialogDescription>
+              Update the course name and tags.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="course-title">Course Name</Label>
+              <Input
+                id="course-title"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="Enter course name..."
+              />
+            </div>
+            {allTags && allTags.length > 0 && (
+              <div className="space-y-2">
+                <Label>Tags</Label>
+                <div className="space-y-2">
+                  {allTags.map((tag: Tag) => (
+                    <label
+                      key={tag.id}
+                      className="flex items-center gap-2 cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={editTags.includes(tag.id)}
+                        onCheckedChange={() => toggleTag(tag.id)}
+                      />
+                      <Badge
+                        variant="outline"
+                        style={{ borderColor: tag.color, color: tag.color }}
+                      >
+                        {tag.name}
+                      </Badge>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditSubmit}
+              disabled={updateCourse.isPending}
+            >
+              {updateCourse.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
