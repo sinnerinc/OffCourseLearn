@@ -32,6 +32,7 @@ interface VideoPlayerProps {
   seekTo?: number | null;
   onTimeUpdate?: (currentTime: number) => void;
   onEnded?: () => void;
+  onPause?: (currentTime: number, duration: number) => void;
   onProgress?: (currentTime: number, duration: number) => void;
   className?: string;
 }
@@ -45,6 +46,7 @@ export function VideoPlayer({
   seekTo,
   onTimeUpdate,
   onEnded,
+  onPause,
   onProgress,
   className,
 }: VideoPlayerProps) {
@@ -284,7 +286,12 @@ export function VideoPlayer({
         className="h-full w-full object-contain"
         onClick={togglePlay}
         onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setIsPlaying(false);
+          if (videoRef.current && duration > 0) {
+            onPause?.(videoRef.current.currentTime, duration);
+          }
+        }}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={onEnded}

@@ -37,6 +37,7 @@ import {
   useCourseProgress,
   useUpdateCourseStatus,
 } from '@/lib/hooks';
+import { getPocketBase, Collections } from '@/lib/pocketbase';
 import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
 
 interface LessonPageProps {
@@ -48,6 +49,8 @@ export default function LessonPage({ params }: LessonPageProps) {
   const router = useRouter();
   const { toast } = useToast();
   const videoTimeRef = useRef(0);
+  const videoDurationRef = useRef(0);
+  const progressRecordIdRef = useRef<string | null>(null);
 
   const [noteContent, setNoteContent] = useState('');
 
@@ -56,7 +59,7 @@ export default function LessonPage({ params }: LessonPageProps) {
 
   const lessonId = lesson?.id || '';
 
-  const { data: progress } = useLessonProgress(lessonId);
+  const { data: progress, isFetched: progressFetched } = useLessonProgress(lessonId);
   const { data: note } = useLessonNote(lessonId);
   const { data: bookmarks } = useLessonBookmarks(lessonId);
   const { data: navigation } = useLessonNavigation(
@@ -81,10 +84,70 @@ export default function LessonPage({ params }: LessonPageProps) {
     }
   }, [note]);
 
+  // Sync progress record ID for direct saves
+  useEffect(() => {
+    if (progress?.id) {
+      progressRecordIdRef.current = progress.id;
+    }
+  }, [progress?.id]);
+
+  // Save progress directly via PocketBase (for unload/visibility events)
+  const saveProgressDirect = useCallback(() => {
+    const time = Math.floor(videoTimeRef.current);
+    if (!lessonId || time <= 0) return;
+
+    const pb = getPocketBase();
+    const data = {
+      lesson: lessonId,
+      watchedSeconds: time,
+      lastWatched: new Date().toISOString(),
+    };
+
+    const recordId = progressRecordIdRef.current;
+    if (recordId) {
+      // Use fetch with keepalive for reliability during page unload
+      const url = `${pb.baseUrl}/api/collections/${Collections.PROGRESS}/records/${recordId}`;
+      fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        keepalive: true,
+      }).catch(() => {});
+    } else {
+      // No existing record - create via PB SDK (won't work in beforeunload but works for visibilitychange)
+      pb.collection(Collections.PROGRESS).create({
+        ...data,
+        completed: false,
+      }).catch(() => {});
+    }
+  }, [lessonId]);
+
+  // Save progress on page exit
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveProgressDirect();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        saveProgressDirect();
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [saveProgressDirect]);
+
   // Handle video progress
   const handleVideoProgress = useCallback(
     (currentTime: number, duration: number) => {
       videoTimeRef.current = currentTime;
+      videoDurationRef.current = duration;
 
       // Auto-save progress every 5 seconds
       updateProgress.mutate({
@@ -184,6 +247,19 @@ export default function LessonPage({ params }: LessonPageProps) {
     [lessonId, deleteBookmark]
   );
 
+  // Handle video pause - save immediately
+  const handleVideoPause = useCallback(
+    (currentTime: number, duration: number) => {
+      videoTimeRef.current = currentTime;
+      videoDurationRef.current = duration;
+      updateProgress.mutate({
+        lessonId,
+        watchedSeconds: Math.floor(currentTime),
+      });
+    },
+    [lessonId, updateProgress]
+  );
+
   // Handle seek from bookmark
   const [seekTo, setSeekTo] = useState<number | null>(null);
   const handleSeek = useCallback((timestamp: number) => {
@@ -249,14 +325,19 @@ export default function LessonPage({ params }: LessonPageProps) {
           {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Video Player */}
-            <VideoPlayer
-              lessonId={lessonId}
-              initialTime={progress?.watchedSeconds || 0}
-              seekTo={seekTo}
-              onProgress={handleVideoProgress}
-              onEnded={handleVideoEnded}
-              className="w-full aspect-video"
-            />
+            {progressFetched ? (
+              <VideoPlayer
+                lessonId={lessonId}
+                initialTime={progress?.watchedSeconds || 0}
+                seekTo={seekTo}
+                onProgress={handleVideoProgress}
+                onPause={handleVideoPause}
+                onEnded={handleVideoEnded}
+                className="w-full aspect-video"
+              />
+            ) : (
+              <Skeleton className="w-full aspect-video" />
+            )}
 
             {/* Lesson Info */}
             <div className="flex items-start justify-between">

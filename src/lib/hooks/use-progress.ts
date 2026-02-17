@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import type { Progress, Lesson } from '@/types';
@@ -20,12 +21,10 @@ export function useLessonProgress(lessonId: string) {
     queryKey: progressKeys.lesson(lessonId),
     queryFn: async () => {
       try {
-        const records = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+        const result = await pb.collection(Collections.PROGRESS).getList<Progress>(1, 1, {
           filter: `lesson = "${lessonId}"`,
-          sort: '-updated',
-          limit: 1,
         });
-        return records[0] || null;
+        return result.items[0] || null;
       } catch {
         return null;
       }
@@ -82,10 +81,11 @@ export function useCourseProgress(courseId: string) {
   });
 }
 
-// Update or create progress
+// Update or create progress (caches record ID to avoid duplicate lookups)
 export function useUpdateProgress() {
   const pb = getPocketBase();
   const queryClient = useQueryClient();
+  const cachedRecordIds = useRef<Record<string, string>>({});
 
   return useMutation({
     mutationFn: async ({
@@ -97,12 +97,6 @@ export function useUpdateProgress() {
       watchedSeconds?: number;
       completed?: boolean;
     }) => {
-      // Check if progress exists
-      const existing = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
-        filter: `lesson = "${lessonId}"`,
-        limit: 1,
-      });
-
       const data: Partial<Progress> = {
         lesson: lessonId,
         lastWatched: new Date().toISOString(),
@@ -116,14 +110,34 @@ export function useUpdateProgress() {
         data.completed = completed;
       }
 
+      // Try cached record ID first
+      const cachedId = cachedRecordIds.current[lessonId];
+      if (cachedId) {
+        try {
+          return await pb.collection(Collections.PROGRESS).update<Progress>(cachedId, data);
+        } catch {
+          // Record may have been deleted; clear cache and fall through to lookup
+          delete cachedRecordIds.current[lessonId];
+        }
+      }
+
+      // Lookup existing record
+      const result = await pb.collection(Collections.PROGRESS).getList<Progress>(1, 1, {
+        filter: `lesson = "${lessonId}"`,
+      });
+      const existing = result.items;
+
       if (existing.length > 0) {
+        cachedRecordIds.current[lessonId] = existing[0].id;
         return pb.collection(Collections.PROGRESS).update<Progress>(existing[0].id, data);
       } else {
-        return pb.collection(Collections.PROGRESS).create<Progress>({
+        const created = await pb.collection(Collections.PROGRESS).create<Progress>({
           ...data,
           completed: completed ?? false,
           watchedSeconds: watchedSeconds ?? 0,
         });
+        cachedRecordIds.current[lessonId] = created.id;
+        return created;
       }
     },
     onSuccess: (_, { lessonId }) => {
@@ -147,9 +161,8 @@ export function useMarkLessonComplete() {
       completed: boolean;
     }) => {
       // Check if progress exists
-      const existing = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
+      const result = await pb.collection(Collections.PROGRESS).getList<Progress>(1, 1, {
         filter: `lesson = "${lessonId}"`,
-        limit: 1,
       });
 
       const data = {
@@ -158,8 +171,8 @@ export function useMarkLessonComplete() {
         lastWatched: new Date().toISOString(),
       };
 
-      if (existing.length > 0) {
-        return pb.collection(Collections.PROGRESS).update<Progress>(existing[0].id, data);
+      if (result.items.length > 0) {
+        return pb.collection(Collections.PROGRESS).update<Progress>(result.items[0].id, data);
       } else {
         return pb.collection(Collections.PROGRESS).create<Progress>({
           ...data,
