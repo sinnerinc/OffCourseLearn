@@ -122,3 +122,45 @@ export interface CourseFilters {
   tags?: string[];
   search?: string;
 }
+
+// File browser types
+export interface BrowseFolderEntry {
+  name: string;
+  path: string;
+  videoCount: number;
+  subfolderCount: number;
+}
+
+export interface BrowseFoldersResponse {
+  basePath: string;
+  currentPath: string;
+  parentPath: string | null;
+  entries: BrowseFolderEntry[];
+}
+
+// Course preview types
+export interface PreviewLesson {
+  title: string;
+  filePath: string;
+  sortOrder: number;
+}
+
+export interface PreviewModule {
+  title: string;
+  folderPath: string;
+  sortOrder: number;
+  lessons: PreviewLesson[];
+}
+
+export interface PreviewCourseResponse {
+  title: string;
+  folderPath: string;
+  modules: PreviewModule[];
+}
+
+export interface CreateCourseRequest {
+  folderPath: string;
+  title: string;
+  tags: string[];
+  modules: PreviewModule[];
+}

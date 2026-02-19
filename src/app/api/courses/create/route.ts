@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { extractFolderName } from '@/lib/utils';
+import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
+import type { CreateCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
+
+export async function POST(request: NextRequest) {
+  try {
+    const body: CreateCourseRequest = await request.json();
+    const { folderPath, title, tags, modules } = body;
+
+    if (!folderPath) {
+      return NextResponse.json({ error: 'folderPath is required' }, { status: 400 });
+    }
+
+    if (!modules || modules.length === 0) {
+      return NextResponse.json({ error: 'No modules provided' }, { status: 400 });
+    }
+
+    const pb = getServerPocketBase();
+
+    // Generate unique course slug
+    const courseTitle = title || extractFolderName(folderPath);
+    const existingCourses = await pb.collection(Collections.COURSES).getFullList<Course>({ fields: 'slug' });
+    const existingCourseSlugs = new Set(existingCourses.map((c) => c.slug));
+    const courseSlug = ensureUniqueSlug(generateSlug(courseTitle), existingCourseSlugs);
+
+    // Create course
+    const course = await pb.collection(Collections.COURSES).create<Course>({
+      title: courseTitle,
+      slug: courseSlug,
+      folderPath,
+      status: 'not_started',
+      tags: tags ?? [],
+    });
+
+    let totalLessons = 0;
+    const courseLessonSlugs = new Set<string>();
+
+    // Create modules and lessons in the order provided (sortOrder reflects user edits)
+    for (let i = 0; i < modules.length; i++) {
+      const mod = modules[i];
+      const createdModule = await pb.collection(Collections.MODULES).create<Module>({
+        title: mod.title,
+        folderPath: mod.folderPath,
+        sortOrder: i + 1,
+        course: course.id,
+      });
+
+      for (let j = 0; j < mod.lessons.length; j++) {
+        const lesson = mod.lessons[j];
+        const lessonSlug = ensureUniqueSlug(generateSlug(lesson.title), courseLessonSlugs);
+        courseLessonSlugs.add(lessonSlug);
+
+        await pb.collection(Collections.LESSONS).create<Lesson>({
+          title: lesson.title,
+          slug: lessonSlug,
+          filePath: lesson.filePath,
+          sortOrder: j + 1,
+          module: createdModule.id,
+        });
+        totalLessons++;
+      }
+    }
+
+    const response: ScanCourseResponse = {
+      course,
+      modulesCount: modules.length,
+      lessonsCount: totalLessons,
+    };
+
+    return NextResponse.json(response);
+  } catch (error) {
+    console.error('Error creating course:', error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to create course' },
+      { status: 500 }
+    );
+  }
+}
