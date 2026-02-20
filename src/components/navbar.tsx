@@ -3,13 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Home, Tags, Settings } from 'lucide-react';
+import { BookOpen, Home, Tags, Settings, Bookmark } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/courses', label: 'Courses', icon: BookOpen },
+  { href: '/wishlist', label: 'Wishlist', icon: Bookmark },
   { href: '/tags', label: 'Tags', icon: Tags },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

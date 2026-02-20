@@ -164,3 +164,26 @@ export interface CreateCourseRequest {
   tags: string[];
   modules: PreviewModule[];
 }
+
+export type WishlistCourseStatus = 'active' | 'archived';
+
+export interface WishlistCourse extends RecordModel {
+  name: string;
+  slug: string;
+  authors?: string;
+  url?: string;
+  price?: number;
+  notes?: string;
+  tags?: string[];
+  status: WishlistCourseStatus;
+  expand?: { tags?: Tag[] };
+}
+
+export interface CreateWishlistCourseRequest {
+  name: string;
+  authors?: string;
+  url?: string;
+  price?: number;
+  notes?: string;
+  tags?: string[];
+}
