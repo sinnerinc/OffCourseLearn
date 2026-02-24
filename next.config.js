@@ -6,6 +6,14 @@ const nextConfig = {
       bodySizeLimit: '10mb',
     },
   },
+  async rewrites() {
+    return [
+      {
+        source: '/pb/:path*',
+        destination: 'http://127.0.0.1:8090/:path*',
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -3,7 +3,7 @@
 services:
   # OffCourseLearn — unified Next.js + PocketBase container
   app:
-    image: sinnerinc/offcourselearn:alpha
+    image: sinnerinc/offcourselearn:latest
     container_name: offcourselearn-app
     restart: unless-stopped
     ports:
@@ -15,13 +15,15 @@ services:
       - PB_HOST=0.0.0.0
       - PB_PORT=8090
       - TZ=UTC
+      - COURSES_PATH=/courses
       # Public PocketBase URL for client-side requests (from browser)
-      # IMPORTANT: Set PUBLIC_POCKETBASE_URL in your .env file or environment
+      # Requests are proxied through Next.js at /pb — no port 8090 exposure needed.
+      # Set PUBLIC_POCKETBASE_URL to http://<host>:<port>/pb in your .env or environment.
       # Examples:
-      #   - http://localhost:8090 (for local access)
-      #   - http://your-server-ip:8090 (for remote access)
-      #   - https://api.yourdomain.com (if using reverse proxy)
-      - NEXT_PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://localhost:8090}
+      #   - http://localhost:3000/pb (default, local access via proxy)
+      #   - http://your-server-ip:5566/pb (if mapped to a different port)
+      #   - https://api.yourdomain.com/pb (if using a reverse proxy)
+      - NEXT_PUBLIC_POCKETBASE_URL=${PUBLIC_POCKETBASE_URL:-http://localhost:3000/pb}
       # Optional: Connect to an external PocketBase instance instead of the built-in one.
       # When set, the internal PocketBase process will NOT start.
       # EXTERNAL_POCKETBASE_URL=http://some-host:8090

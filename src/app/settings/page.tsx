@@ -140,14 +140,10 @@ function PocketBaseStatus() {
   React.useEffect(() => {
     async function checkStatus() {
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'}/api/health`
-        );
-        if (response.ok) {
-          setStatus('connected');
-        } else {
-          setStatus('disconnected');
-        }
+        const configRes = await fetch('/api/config');
+        const { pocketbaseUrl } = await configRes.json();
+        const response = await fetch(`${pocketbaseUrl}/api/health`);
+        setStatus(response.ok ? 'connected' : 'disconnected');
       } catch {
         setStatus('disconnected');
       }

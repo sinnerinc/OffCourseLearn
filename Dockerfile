@@ -64,7 +64,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 # Copy PocketBase binary and migrations
-COPY --from=pocketbase-fetcher /pb/pocketbase /pb/pocketbase
+COPY --from=pocketbase-fetcher /usr/local/bin/pocketbase /pb/pocketbase
 COPY pocketbase/pb_migrations /pb_migrations
 
 # Copy entrypoint script

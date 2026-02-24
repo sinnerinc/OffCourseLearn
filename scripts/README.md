@@ -162,7 +162,6 @@ All scripts are available as npm commands:
 ```json
 {
   "docker:build": "Build OffCourseLearn app Docker image with current version",
-  "docker:build:pocketbase": "Build PocketBase Docker image with migrations",
   "docker:build:all": "Build both PocketBase and OffCourseLearn Docker images",
   "version:major": "Bump major version (breaking changes)",
   "version:minor": "Bump minor version (new features)",

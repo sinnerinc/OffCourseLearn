@@ -39,7 +39,7 @@ else
   fi
 
   export POCKETBASE_URL="http://127.0.0.1:8090"
-  export NEXT_PUBLIC_POCKETBASE_URL="${NEXT_PUBLIC_POCKETBASE_URL:-http://localhost:8090}"
+  export NEXT_PUBLIC_POCKETBASE_URL="${NEXT_PUBLIC_POCKETBASE_URL:-http://localhost:3000/pb}"
 fi
 
 echo "Starting Next.js application..."
