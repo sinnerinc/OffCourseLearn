@@ -1,9 +1,0 @@
-# Custom PocketBase image with versioned migrations
-FROM ghcr.io/muchobien/pocketbase:latest
-
-# Copy migrations (they auto-run on startup)
-COPY pocketbase/pb_migrations /pb_migrations
-
-# Metadata
-LABEL org.opencontainers.image.title="OffCourseLearn PocketBase"
-LABEL org.opencontainers.image.description="Custom PocketBase with OffCourseLearn schema migrations"

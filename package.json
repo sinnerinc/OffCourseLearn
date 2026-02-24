@@ -1,6 +1,6 @@
 {
   "name": "offcourselearn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,8 +10,7 @@
     "pocketbase": "./pocketbase/pocketbase serve --http=127.0.0.1:8090",
     "dev:all": "concurrently \"npm run pocketbase\" \"npm run dev\"",
     "docker:build": "./scripts/build-docker.sh",
-    "docker:build:pocketbase": "./scripts/build-docker-pocketbase.sh",
-    "docker:build:all": "npm run docker:build:pocketbase && npm run docker:build",
+    "docker:build:all": "npm run docker:build",
     "version:major": "./scripts/version.sh major",
     "version:minor": "./scripts/version.sh minor",
     "version:patch": "./scripts/version.sh patch"

@@ -1,5 +1,8 @@
 # Multi-stage build for optimized production image
 
+# Stage 0: Fetch PocketBase binary
+FROM ghcr.io/muchobien/pocketbase:latest AS pocketbase-fetcher
+
 # Stage 1: Dependencies
 FROM node:20-alpine AS deps
 WORKDIR /app
@@ -48,6 +51,9 @@ RUN adduser --system --uid 1001 nextjs
 # Create courses directory for volume mount
 RUN mkdir -p /courses && chown nextjs:nodejs /courses
 
+# Create PocketBase directories
+RUN mkdir -p /pb /pb_data /pb_migrations
+
 # Copy necessary files from builder
 # Copy public assets from standalone output (includes static files)
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone/public ./public
@@ -57,15 +63,30 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Copy PocketBase binary and migrations
+COPY --from=pocketbase-fetcher /pb/pocketbase /pb/pocketbase
+COPY pocketbase/pb_migrations /pb_migrations
+
+# Copy entrypoint script
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+
+# Set permissions (must run as root before switching user)
+RUN chmod +x /pb/pocketbase \
+ && chown -R nextjs:nodejs /pb_data \
+ && chmod -R 555 /pb_migrations \
+ && chmod +x /app/docker-entrypoint.sh \
+ && chown nextjs:nodejs /app/docker-entrypoint.sh
+
 # Switch to non-root user
 USER nextjs
 
-# Expose port
+# Expose ports
 EXPOSE 3000
+# EXPOSE 8090
 
 # Set environment variable for port
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# Start the application
-CMD ["node", "server.js"]
+# Start via entrypoint
+CMD ["/app/docker-entrypoint.sh"]
