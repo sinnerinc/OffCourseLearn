@@ -1,7 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { ChevronRight, FolderOpen, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { ChevronRight, FolderOpen, Loader2, ArrowUp, ArrowDown, ChevronDown, GripVertical } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+  arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +36,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/use-toast';
 import { useTags } from '@/lib/hooks/use-courses';
+import { cn } from '@/lib/utils';
 import type {
   BrowseFoldersResponse,
   BrowseFolderEntry,
@@ -39,6 +57,7 @@ interface PreviewModule {
   title: string;
   folderPath: string;
   lessons: PreviewLesson[];
+  collapsed: boolean;
 }
 
 interface PreviewCourse {
@@ -48,24 +67,186 @@ interface PreviewCourse {
   modules: PreviewModule[];
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── InlineEdit ───────────────────────────────────────────────────────────────
 
-function moveItem<T>(arr: T[], i: number, dir: -1 | 1): T[] {
-  const next = i + dir;
-  if (next < 0 || next >= arr.length) return arr;
-  const copy = [...arr];
-  [copy[i], copy[next]] = [copy[next], copy[i]];
-  return copy;
+function InlineEdit({
+  value,
+  onChange,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => { setDraft(value); }, [value]);
+
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed) onChange(trimmed);
+    else setDraft(value);
+  };
+
+  if (editing) {
+    return (
+      <input
+        className={cn(
+          'flex-1 min-w-0 bg-transparent border-b border-primary outline-none text-sm',
+          className,
+        )}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          if (e.key === 'Escape') { setDraft(value); setEditing(false); }
+        }}
+        autoFocus
+      />
+    );
+  }
+
+  return (
+    <span
+      className={cn('flex-1 min-w-0 text-sm cursor-pointer hover:text-primary truncate', className)}
+      onClick={() => setEditing(true)}
+      title="Click to edit"
+    >
+      {value}
+    </span>
+  );
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ─── SortableLesson ───────────────────────────────────────────────────────────
+
+function SortableLesson({
+  lesson,
+  onTitleChange,
+}: {
+  lesson: PreviewLesson;
+  onTitleChange: (v: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: lesson.id });
+  const style = { transform: CSS.Transform.toString(transform), transition };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn('flex items-center gap-2 py-1', isDragging && 'opacity-40')}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0 touch-none"
+        tabIndex={-1}
+      >
+        <GripVertical className="h-3 w-3" />
+      </button>
+      <InlineEdit value={lesson.title} onChange={onTitleChange} />
+    </div>
+  );
+}
+
+// ─── SortableModule ───────────────────────────────────────────────────────────
+
+function SortableModule({
+  mod,
+  moduleIndex,
+  onTitleChange,
+  onToggleCollapse,
+  onLessonTitleChange,
+  onLessonReorder,
+}: {
+  mod: PreviewModule;
+  moduleIndex: number;
+  onTitleChange: (v: string) => void;
+  onToggleCollapse: () => void;
+  onLessonTitleChange: (lessonIndex: number, v: string) => void;
+  onLessonReorder: (oldIndex: number, newIndex: number) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: mod.id });
+  const style = { transform: CSS.Transform.toString(transform), transition };
+
+  const lessonSensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const handleLessonDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = mod.lessons.findIndex((l) => l.id === active.id);
+    const newIndex = mod.lessons.findIndex((l) => l.id === over.id);
+    if (oldIndex !== -1 && newIndex !== -1) {
+      onLessonReorder(oldIndex, newIndex);
+    }
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn('border rounded-md p-3', isDragging && 'opacity-40 shadow-lg')}
+    >
+      <div className="flex items-center gap-2">
+        <button
+          {...attributes}
+          {...listeners}
+          className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0 touch-none"
+          tabIndex={-1}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+        <InlineEdit value={mod.title} onChange={onTitleChange} className="font-medium" />
+        <span className="text-xs text-muted-foreground flex-shrink-0">
+          {mod.lessons.length} lessons
+        </span>
+        <button
+          onClick={onToggleCollapse}
+          className="flex-shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={mod.collapsed ? 'Expand module' : 'Collapse module'}
+        >
+          <ChevronDown className={cn('h-4 w-4 transition-transform', !mod.collapsed && 'rotate-180')} />
+        </button>
+      </div>
+
+      {!mod.collapsed && (
+        <DndContext
+          sensors={lessonSensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleLessonDragEnd}
+        >
+          <SortableContext items={mod.lessons.map((l) => l.id)} strategy={verticalListSortingStrategy}>
+            <div className="mt-2 pl-4 border-l space-y-0.5">
+              {mod.lessons.map((lesson, li) => (
+                <SortableLesson
+                  key={lesson.id}
+                  lesson={lesson}
+                  onTitleChange={(v) => onLessonTitleChange(li, v)}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
+    </div>
+  );
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+type Step = 'browse' | 'scanning' | 'preview' | 'saving';
 
 interface AddCourseDialogProps {
   onSuccess?: () => void;
   children?: React.ReactNode;
 }
 
-type Step = 'browse' | 'scanning' | 'preview' | 'saving';
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -80,6 +261,11 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
   const { toast } = useToast();
   const { data: allTags } = useTags();
+
+  const moduleSensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   // ── Browse ──────────────────────────────────────────────────────────────────
 
@@ -104,20 +290,16 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     }
   }, [toast]);
 
-  // Load root when dialog opens
   useEffect(() => {
     if (isOpen && step === 'browse' && !browseData) {
       fetchBrowse();
     }
   }, [isOpen, step, browseData, fetchBrowse]);
 
-  const handleNavigate = (path: string) => {
-    fetchBrowse(path);
-  };
+  const handleNavigate = (path: string) => { fetchBrowse(path); };
 
   const handleSelectFolder = async (folderPath: string) => {
     setStep('scanning');
-
     try {
       const res = await fetch('/api/courses/preview', {
         method: 'POST',
@@ -125,10 +307,8 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
         body: JSON.stringify({ folderPath }),
       });
       const data: PreviewCourseResponse = await res.json();
-
       if (!res.ok) throw new Error((data as any).error || 'Failed to scan folder');
 
-      // Convert to editable state with stable IDs
       setPreview({
         folderPath: data.folderPath,
         title: data.title,
@@ -137,6 +317,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           id: `m-${mi}`,
           title: m.title,
           folderPath: m.folderPath,
+          collapsed: false,
           lessons: m.lessons.map((l, li) => ({
             id: `m-${mi}-l-${li}`,
             title: l.title,
@@ -156,24 +337,15 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     }
   };
 
-  // ── Preview editing ─────────────────────────────────────────────────────────
+  // ── Preview mutations ────────────────────────────────────────────────────────
 
   const toggleTag = (tagId: string) => {
-    if (!preview) return;
     setPreview((p) =>
-      p
-        ? {
-            ...p,
-            tags: p.tags.includes(tagId)
-              ? p.tags.filter((t) => t !== tagId)
-              : [...p.tags, tagId],
-          }
-        : p
+      p ? { ...p, tags: p.tags.includes(tagId) ? p.tags.filter((t) => t !== tagId) : [...p.tags, tagId] } : p
     );
   };
 
   const updateModuleTitle = (moduleIndex: number, value: string) => {
-    if (!preview) return;
     setPreview((p) => {
       if (!p) return p;
       const modules = [...p.modules];
@@ -182,13 +354,22 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     });
   };
 
-  const moveModule = (index: number, dir: -1 | 1) => {
-    if (!preview) return;
-    setPreview((p) => (p ? { ...p, modules: moveItem(p.modules, index, dir) } : p));
+  const toggleModuleCollapsed = (moduleIndex: number) => {
+    setPreview((p) => {
+      if (!p) return p;
+      const modules = [...p.modules];
+      modules[moduleIndex] = { ...modules[moduleIndex], collapsed: !modules[moduleIndex].collapsed };
+      return { ...p, modules };
+    });
+  };
+
+  const setAllCollapsed = (collapsed: boolean) => {
+    setPreview((p) =>
+      p ? { ...p, modules: p.modules.map((m) => ({ ...m, collapsed })) } : p
+    );
   };
 
   const updateLessonTitle = (moduleIndex: number, lessonIndex: number, value: string) => {
-    if (!preview) return;
     setPreview((p) => {
       if (!p) return p;
       const modules = [...p.modules];
@@ -199,17 +380,32 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     });
   };
 
-  const moveLesson = (moduleIndex: number, lessonIndex: number, dir: -1 | 1) => {
-    if (!preview) return;
+  const reorderModules = (oldIndex: number, newIndex: number) => {
+    setPreview((p) =>
+      p ? { ...p, modules: arrayMove(p.modules, oldIndex, newIndex) } : p
+    );
+  };
+
+  const reorderLessons = (moduleIndex: number, oldIndex: number, newIndex: number) => {
     setPreview((p) => {
       if (!p) return p;
       const modules = [...p.modules];
       modules[moduleIndex] = {
         ...modules[moduleIndex],
-        lessons: moveItem(modules[moduleIndex].lessons, lessonIndex, dir),
+        lessons: arrayMove(modules[moduleIndex].lessons, oldIndex, newIndex),
       };
       return { ...p, modules };
     });
+  };
+
+  const handleModuleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !preview) return;
+    const oldIndex = preview.modules.findIndex((m) => m.id === active.id);
+    const newIndex = preview.modules.findIndex((m) => m.id === over.id);
+    if (oldIndex !== -1 && newIndex !== -1) {
+      reorderModules(oldIndex, newIndex);
+    }
   };
 
   // ── Save ────────────────────────────────────────────────────────────────────
@@ -217,7 +413,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   const handleSave = async () => {
     if (!preview) return;
     setStep('saving');
-
     try {
       const body = {
         folderPath: preview.folderPath,
@@ -241,7 +436,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
         body: JSON.stringify(body),
       });
       const data = await res.json();
-
       if (!res.ok) throw new Error(data.error || 'Failed to create course');
 
       toast({
@@ -265,7 +459,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
   const handleClose = () => {
     setIsOpen(false);
-    // Reset after animation
     setTimeout(() => {
       setStep('browse');
       setBrowseData(null);
@@ -282,20 +475,13 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
   const renderBreadcrumb = () => {
     if (!browseData) return null;
-
     const { basePath, currentPath } = browseData;
-    const relative = currentPath.startsWith(basePath)
-      ? currentPath.slice(basePath.length)
-      : currentPath;
-
+    const relative = currentPath.startsWith(basePath) ? currentPath.slice(basePath.length) : currentPath;
     const segments = relative.split('/').filter(Boolean);
 
     return (
       <div className="flex items-center gap-1 text-sm text-muted-foreground flex-wrap mb-3">
-        <button
-          className="hover:text-foreground font-medium"
-          onClick={() => handleNavigate(basePath)}
-        >
+        <button className="hover:text-foreground font-medium" onClick={() => handleNavigate(basePath)}>
           root
         </button>
         {segments.map((seg, i) => {
@@ -303,10 +489,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           return (
             <React.Fragment key={segPath}>
               <ChevronRight className="h-3 w-3 shrink-0" />
-              <button
-                className="hover:text-foreground"
-                onClick={() => handleNavigate(segPath)}
-              >
+              <button className="hover:text-foreground" onClick={() => handleNavigate(segPath)}>
                 {seg}
               </button>
             </React.Fragment>
@@ -316,7 +499,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     );
   };
 
-  // ── Render ──────────────────────────────────────────────────────────────────
+  // ── Steps ───────────────────────────────────────────────────────────────────
 
   const renderBrowseStep = () => (
     <>
@@ -404,16 +587,17 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
   const renderPreviewStep = () => {
     if (!preview) return null;
+    const allCollapsed = preview.modules.every((m) => m.collapsed);
 
     return (
-      <>
-        <DialogHeader>
+      <div className="flex flex-col min-h-0 flex-1">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Review &amp; Add Course</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <div className="flex flex-col min-h-0 flex-1 gap-4 py-2 overflow-hidden">
           {/* Course title */}
-          <div className="space-y-2">
+          <div className="flex-shrink-0 space-y-2">
             <Label htmlFor="course-title">Course Title</Label>
             <Input
               id="course-title"
@@ -424,7 +608,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
           {/* Tags */}
           {allTags && allTags.length > 0 && (
-            <div className="space-y-2">
+            <div className="flex-shrink-0 space-y-2">
               <Label>Tags</Label>
               <div className="flex flex-wrap gap-2">
                 {allTags.map((tag: Tag) => (
@@ -433,10 +617,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
                       checked={preview.tags.includes(tag.id)}
                       onCheckedChange={() => toggleTag(tag.id)}
                     />
-                    <Badge
-                      variant="outline"
-                      style={{ borderColor: tag.color, color: tag.color }}
-                    >
+                    <Badge variant="outline" style={{ borderColor: tag.color, color: tag.color }}>
                       {tag.name}
                     </Badge>
                   </label>
@@ -446,90 +627,60 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           )}
 
           {/* Modules & Lessons */}
-          <div className="space-y-2">
-            <Label>Modules &amp; Lessons</Label>
-            <ScrollArea className="max-h-[50vh] pr-2">
-              <div className="space-y-3">
-                {preview.modules.map((mod, mi) => (
-                  <div key={mod.id} className="border rounded-md p-3 space-y-2">
-                    {/* Module row */}
-                    <div className="flex items-center gap-2">
-                      <Input
-                        className="h-8 text-sm font-medium"
-                        value={mod.title}
-                        onChange={(e) => updateModuleTitle(mi, e.target.value)}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        disabled={mi === 0}
-                        onClick={() => moveModule(mi, -1)}
-                        aria-label="Move module up"
-                      >
-                        <ArrowUp className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        disabled={mi === preview.modules.length - 1}
-                        onClick={() => moveModule(mi, 1)}
-                        aria-label="Move module down"
-                      >
-                        <ArrowDown className="h-3 w-3" />
-                      </Button>
-                    </div>
+          <div className="flex flex-col min-h-0 flex-1 space-y-2">
+            <div className="flex items-center justify-between flex-shrink-0">
+              <Label>
+                Modules &amp; Lessons
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  ({preview.modules.length} modules · drag to reorder · click title to edit)
+                </span>
+              </Label>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setAllCollapsed(!allCollapsed)}
+              >
+                {allCollapsed ? 'Expand all' : 'Collapse all'}
+              </Button>
+            </div>
 
-                    {/* Lessons */}
-                    <div className="space-y-1 pl-4 border-l">
-                      {mod.lessons.map((lesson, li) => (
-                        <div key={lesson.id} className="flex items-center gap-2">
-                          <Input
-                            className="h-7 text-xs"
-                            value={lesson.title}
-                            onChange={(e) => updateLessonTitle(mi, li, e.target.value)}
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 shrink-0"
-                            disabled={li === 0}
-                            onClick={() => moveLesson(mi, li, -1)}
-                            aria-label="Move lesson up"
-                          >
-                            <ArrowUp className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 shrink-0"
-                            disabled={li === mod.lessons.length - 1}
-                            onClick={() => moveLesson(mi, li, 1)}
-                            aria-label="Move lesson down"
-                          >
-                            <ArrowDown className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
+            <ScrollArea className="flex-1 pr-2">
+              <DndContext
+                sensors={moduleSensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleModuleDragEnd}
+              >
+                <SortableContext
+                  items={preview.modules.map((m) => m.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2 pb-2">
+                    {preview.modules.map((mod, mi) => (
+                      <SortableModule
+                        key={mod.id}
+                        mod={mod}
+                        moduleIndex={mi}
+                        onTitleChange={(v) => updateModuleTitle(mi, v)}
+                        onToggleCollapse={() => toggleModuleCollapsed(mi)}
+                        onLessonTitleChange={(li, v) => updateLessonTitle(mi, li, v)}
+                        onLessonReorder={(oldIndex, newIndex) => reorderLessons(mi, oldIndex, newIndex)}
+                      />
+                    ))}
                   </div>
-                ))}
-              </div>
+                </SortableContext>
+              </DndContext>
             </ScrollArea>
           </div>
         </div>
 
-        <DialogFooter className="mt-4">
-          <Button
-            variant="outline"
-            onClick={() => setStep('browse')}
-          >
+        <DialogFooter className="flex-shrink-0 mt-4">
+          <Button variant="outline" onClick={() => setStep('browse')}>
             ← Back
           </Button>
           <Button onClick={handleSave}>Add Course</Button>
         </DialogFooter>
-      </>
+      </div>
     );
   };
 
@@ -550,7 +701,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
         {step === 'browse' && renderBrowseStep()}
         {step === 'scanning' && renderScanningStep()}
         {step === 'preview' && renderPreviewStep()}

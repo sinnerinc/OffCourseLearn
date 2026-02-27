@@ -6,7 +6,8 @@ import { isVideoFile, sortByNumber } from '@/lib/utils';
 import type { BrowseFoldersResponse, BrowseFolderEntry } from '@/types';
 
 export async function GET(request: NextRequest) {
-  const basePath = path.resolve(process.env.COURSES_PATH || os.homedir());
+  const coursesPathEnv = process.env.COURSES_PATH;
+  const basePath = path.resolve(coursesPathEnv || os.homedir());
   const rawPath = request.nextUrl.searchParams.get('path');
   const currentPath = rawPath ? path.resolve(rawPath) : basePath;
 
@@ -19,10 +20,13 @@ export async function GET(request: NextRequest) {
   try {
     const stats = await fs.stat(currentPath);
     if (!stats.isDirectory()) {
-      return NextResponse.json({ error: 'Path is not a directory' }, { status: 400 });
+      return NextResponse.json({ error: `Path is not a directory: ${currentPath}` }, { status: 400 });
     }
   } catch {
-    return NextResponse.json({ error: 'Path does not exist' }, { status: 400 });
+    const hint = coursesPathEnv
+      ? `Path does not exist: ${currentPath}`
+      : `Path does not exist: ${currentPath} — COURSES_PATH is not set, defaulting to home directory`;
+    return NextResponse.json({ error: hint }, { status: 400 });
   }
 
   // List entries
