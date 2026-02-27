@@ -590,14 +590,14 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     const allCollapsed = preview.modules.every((m) => m.collapsed);
 
     return (
-      <div className="flex flex-col min-h-0 flex-1">
-        <DialogHeader className="flex-shrink-0">
+      <>
+        <DialogHeader>
           <DialogTitle>Review &amp; Add Course</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col min-h-0 flex-1 gap-4 py-2 overflow-hidden">
+        <div className="space-y-4 py-2">
           {/* Course title */}
-          <div className="flex-shrink-0 space-y-2">
+          <div className="space-y-2">
             <Label htmlFor="course-title">Course Title</Label>
             <Input
               id="course-title"
@@ -608,7 +608,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
 
           {/* Tags */}
           {allTags && allTags.length > 0 && (
-            <div className="flex-shrink-0 space-y-2">
+            <div className="space-y-2">
               <Label>Tags</Label>
               <div className="flex flex-wrap gap-2">
                 {allTags.map((tag: Tag) => (
@@ -627,8 +627,8 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           )}
 
           {/* Modules & Lessons */}
-          <div className="flex flex-col min-h-0 flex-1 space-y-2">
-            <div className="flex items-center justify-between flex-shrink-0">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
               <Label>
                 Modules &amp; Lessons
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -645,7 +645,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
               </Button>
             </div>
 
-            <ScrollArea className="flex-1 pr-2">
+            <ScrollArea className="h-[50vh] pr-2">
               <DndContext
                 sensors={moduleSensors}
                 collisionDetection={closestCenter}
@@ -674,13 +674,13 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           </div>
         </div>
 
-        <DialogFooter className="flex-shrink-0 mt-4">
+        <DialogFooter className="mt-4">
           <Button variant="outline" onClick={() => setStep('browse')}>
             ← Back
           </Button>
           <Button onClick={handleSave}>Add Course</Button>
         </DialogFooter>
-      </div>
+      </>
     );
   };
 
@@ -701,7 +701,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+      <DialogContent className="max-w-2xl">
         {step === 'browse' && renderBrowseStep()}
         {step === 'scanning' && renderScanningStep()}
         {step === 'preview' && renderPreviewStep()}
