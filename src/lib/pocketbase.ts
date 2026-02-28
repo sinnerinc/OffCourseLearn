@@ -88,6 +88,8 @@ export const Collections = {
   BOOKMARKS: 'bookmarks',
   TAGS: 'tags',
   WISHLIST_COURSES: 'wishlist_courses',
+  SOURCES: 'sources',
+  CURRENCIES: 'currencies',
 } as const;
 
 export type CollectionName = typeof Collections[keyof typeof Collections];

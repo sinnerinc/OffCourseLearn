@@ -7,7 +7,7 @@ import type { CreateCourseRequest, ScanCourseResponse, Course, Module, Lesson } 
 export async function POST(request: NextRequest) {
   try {
     const body: CreateCourseRequest = await request.json();
-    const { folderPath, title, tags, modules } = body;
+    const { folderPath, title, tags, modules, description, source, originalUrl, cost, currency, availableTill } = body;
 
     if (!folderPath) {
       return NextResponse.json({ error: 'folderPath is required' }, { status: 400 });
@@ -32,6 +32,12 @@ export async function POST(request: NextRequest) {
       folderPath,
       status: 'not_started',
       tags: tags ?? [],
+      description: description || undefined,
+      source: source || undefined,
+      originalUrl: originalUrl || undefined,
+      cost: cost ?? undefined,
+      currency: currency || undefined,
+      availableTill: availableTill || undefined,
     });
 
     let totalLessons = 0;

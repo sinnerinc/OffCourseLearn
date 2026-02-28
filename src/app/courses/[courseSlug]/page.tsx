@@ -30,8 +30,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { LessonList } from '@/components/lesson-list';
 import { CourseProgress } from '@/components/progress-bar';
+import { CourseDetailsSection } from '@/components/course-details-section';
+import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
 import { useToast } from '@/components/ui/use-toast';
 import {
   useCourse,
@@ -39,12 +42,11 @@ import {
   useCourseProgress,
   useDeleteCourse,
   useUpdateCourse,
-  useTags,
 } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { Progress, CourseStatus, Tag, ModuleWithLessons, LessonWithProgress } from '@/types';
+import type { CourseDetailsFormValue } from '@/components/course-details-form';
 
 interface CourseDetailPageProps {
   params: Promise<{ courseSlug: string }>;
@@ -69,19 +71,27 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [showEditDialog, setShowEditDialog] = React.useState(false);
   const [editTitle, setEditTitle] = React.useState('');
-  const [editTags, setEditTags] = React.useState<string[]>([]);
+  const [editDetails, setEditDetails] = React.useState<CourseDetailsFormValue>(emptyCourseDetailsForm());
 
   const { data: course, isLoading: courseLoading } = useCourse(courseSlug);
   const { data: modules, isLoading: modulesLoading } = useCourseModules(course?.id || '');
   const { data: progressData } = useCourseProgress(course?.id || '');
-  const { data: allTags } = useTags();
   const deleteCourse = useDeleteCourse();
   const updateCourse = useUpdateCourse();
 
   const handleOpenEdit = () => {
     if (!course) return;
     setEditTitle(course.title);
-    setEditTags(course.tags || []);
+    setEditDetails({
+      description: course.description ?? '',
+      source: course.source ?? null,
+      originalUrl: course.originalUrl ?? '',
+      cost: course.cost != null ? String(course.cost) : '',
+      currency: course.currency ?? null,
+      isFree: course.cost === 0,
+      availableTill: course.availableTill ? course.availableTill.slice(0, 10) : '',
+      tags: course.tags ?? [],
+    });
     setShowEditDialog(true);
   };
 
@@ -98,7 +108,16 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
     try {
       await updateCourse.mutateAsync({
         courseId: course.id,
-        data: { title: editTitle.trim(), tags: editTags },
+        data: {
+          title: editTitle.trim(),
+          description: editDetails.description || undefined,
+          source: editDetails.source || undefined,
+          originalUrl: editDetails.originalUrl || undefined,
+          cost: editDetails.isFree ? 0 : (editDetails.cost !== '' ? Number(editDetails.cost) : undefined),
+          currency: !editDetails.isFree && editDetails.currency ? editDetails.currency : undefined,
+          availableTill: editDetails.availableTill || undefined,
+          tags: editDetails.tags,
+        },
       });
       toast({
         title: 'Course updated',
@@ -112,12 +131,6 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         variant: 'destructive',
       });
     }
-  };
-
-  const toggleTag = (tagId: string) => {
-    setEditTags((prev) =>
-      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
-    );
   };
 
   const handleDelete = async () => {
@@ -208,9 +221,6 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               {statusLabels[course.status as CourseStatus]}
             </Badge>
           </div>
-          {course.description && (
-            <p className="text-muted-foreground max-w-2xl">{course.description}</p>
-          )}
           {course.expand?.tags && course.expand.tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {course.expand.tags.map((tag: Tag) => (
@@ -265,6 +275,9 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         </div>
       </div>
 
+      {/* Course Details Section (collapsible) */}
+      <CourseDetailsSection course={course} />
+
       {/* Progress */}
       {progressData && (
         <Card>
@@ -316,48 +329,27 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
 
       {/* Edit Course Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Course</DialogTitle>
             <DialogDescription>
-              Update the course name and tags.
+              Update the course information and metadata.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="course-title">Course Name</Label>
-              <Input
-                id="course-title"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                placeholder="Enter course name..."
-              />
-            </div>
-            {allTags && allTags.length > 0 && (
-              <div className="space-y-2">
-                <Label>Tags</Label>
-                <div className="space-y-2">
-                  {allTags.map((tag: Tag) => (
-                    <label
-                      key={tag.id}
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      <Checkbox
-                        checked={editTags.includes(tag.id)}
-                        onCheckedChange={() => toggleTag(tag.id)}
-                      />
-                      <Badge
-                        variant="outline"
-                        style={{ borderColor: tag.color, color: tag.color }}
-                      >
-                        {tag.name}
-                      </Badge>
-                    </label>
-                  ))}
-                </div>
+          <ScrollArea className="max-h-[70vh] pr-2">
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-course-title">Course Name</Label>
+                <Input
+                  id="edit-course-title"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  placeholder="Enter course name…"
+                />
               </div>
-            )}
-          </div>
+              <CourseDetailsForm value={editDetails} onChange={setEditDetails} />
+            </div>
+          </ScrollArea>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>
               Cancel

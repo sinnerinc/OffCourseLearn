@@ -8,6 +8,16 @@ export interface Tag extends RecordModel {
   user?: string;
 }
 
+export interface Source extends RecordModel {
+  name: string;
+}
+
+export interface Currency extends RecordModel {
+  code: string;
+  symbol?: string;
+  name?: string;
+}
+
 export interface Course extends RecordModel {
   title: string;
   slug: string;
@@ -17,8 +27,15 @@ export interface Course extends RecordModel {
   status: CourseStatus;
   user?: string;
   tags?: string[];
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
+  availableTill?: string;
   expand?: {
     tags?: Tag[];
+    source?: Source;
+    currency?: Currency;
   };
 }
 
@@ -163,6 +180,12 @@ export interface CreateCourseRequest {
   title: string;
   tags: string[];
   modules: PreviewModule[];
+  description?: string;
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
+  availableTill?: string;
 }
 
 export type WishlistCourseStatus = 'active' | 'archived';

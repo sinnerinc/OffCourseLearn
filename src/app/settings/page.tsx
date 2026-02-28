@@ -2,9 +2,11 @@
 
 import React from 'react';
 import { useTheme } from 'next-themes';
-import { Monitor, Moon, Sun, Info } from 'lucide-react';
+import { Monitor, Moon, Sun, Info, Pencil, Trash2, Check, X, Plus } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -13,6 +15,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import {
+  useSources,
+  useCreateSource,
+  useUpdateSource,
+  useDeleteSource,
+} from '@/lib/hooks/use-sources';
+import {
+  useCurrencies,
+  useCreateCurrency,
+  useUpdateCurrency,
+  useDeleteCurrency,
+} from '@/lib/hooks/use-currencies';
+import type { Source, Currency } from '@/types';
 import packageJson from '../../../package.json';
 
 export default function SettingsPage() {
@@ -72,6 +87,12 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Sources */}
+      <SourcesCard />
+
+      {/* Currencies */}
+      <CurrenciesCard />
 
       {/* About */}
       <Card>
@@ -133,6 +154,258 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+// ─── Sources Card ──────────────────────────────────────────────────────────────
+
+function SourcesCard() {
+  const { data: sources = [] } = useSources();
+  const createSource = useCreateSource();
+  const updateSource = useUpdateSource();
+  const deleteSource = useDeleteSource();
+
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editName, setEditName] = React.useState('');
+  const [addingNew, setAddingNew] = React.useState(false);
+  const [newName, setNewName] = React.useState('');
+
+  const startEdit = (source: Source) => {
+    setEditingId(source.id);
+    setEditName(source.name);
+  };
+
+  const commitEdit = async () => {
+    if (!editingId || !editName.trim()) return;
+    await updateSource.mutateAsync({ sourceId: editingId, data: { name: editName.trim() } });
+    setEditingId(null);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const commitAdd = async () => {
+    if (!newName.trim()) return;
+    await createSource.mutateAsync({ name: newName.trim() });
+    setNewName('');
+    setAddingNew(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sources</CardTitle>
+        <CardDescription>
+          Platforms or sources where courses originate (e.g. Coursera, Udemy)
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {sources.map((source: Source) => (
+          <div key={source.id} className="flex items-center gap-2">
+            {editingId === source.id ? (
+              <>
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="flex-1 h-8"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitEdit();
+                    if (e.key === 'Escape') cancelEdit();
+                  }}
+                  autoFocus
+                />
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}>
+                  <Check className="h-4 w-4" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="flex-1 text-sm">{source.name}</span>
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(source)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8 text-destructive hover:text-destructive"
+                  onClick={() => deleteSource.mutateAsync(source.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+          </div>
+        ))}
+
+        {addingNew ? (
+          <div className="flex items-center gap-2 pt-1">
+            <Input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Source name…"
+              className="flex-1 h-8"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitAdd();
+                if (e.key === 'Escape') { setAddingNew(false); setNewName(''); }
+              }}
+              autoFocus
+            />
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}>
+              <Check className="h-4 w-4" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); setNewName(''); }}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 gap-1.5"
+            onClick={() => setAddingNew(true)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Source
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── Currencies Card ───────────────────────────────────────────────────────────
+
+function CurrenciesCard() {
+  const { data: currencies = [] } = useCurrencies();
+  const createCurrency = useCreateCurrency();
+  const updateCurrency = useUpdateCurrency();
+  const deleteCurrency = useDeleteCurrency();
+
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editCode, setEditCode] = React.useState('');
+  const [editSymbol, setEditSymbol] = React.useState('');
+  const [editName, setEditName] = React.useState('');
+  const [addingNew, setAddingNew] = React.useState(false);
+  const [newCode, setNewCode] = React.useState('');
+  const [newSymbol, setNewSymbol] = React.useState('');
+  const [newName, setNewName] = React.useState('');
+
+  const startEdit = (c: Currency) => {
+    setEditingId(c.id);
+    setEditCode(c.code);
+    setEditSymbol(c.symbol ?? '');
+    setEditName(c.name ?? '');
+  };
+
+  const commitEdit = async () => {
+    if (!editingId || !editCode.trim()) return;
+    await updateCurrency.mutateAsync({
+      currencyId: editingId,
+      data: { code: editCode.trim(), symbol: editSymbol.trim() || undefined, name: editName.trim() || undefined },
+    });
+    setEditingId(null);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const commitAdd = async () => {
+    if (!newCode.trim()) return;
+    await createCurrency.mutateAsync({
+      code: newCode.trim(),
+      symbol: newSymbol.trim() || undefined,
+      name: newName.trim() || undefined,
+    });
+    setNewCode(''); setNewSymbol(''); setNewName('');
+    setAddingNew(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Currencies</CardTitle>
+        <CardDescription>
+          Currencies used for course pricing
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {/* Header row */}
+        <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 text-xs font-medium text-muted-foreground px-1">
+          <span>Code</span>
+          <span>Symbol</span>
+          <span>Name</span>
+          <span className="w-16" />
+        </div>
+
+        {currencies.map((c: Currency) => (
+          <div key={c.id} className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center">
+            {editingId === c.id ? (
+              <>
+                <Input
+                  value={editCode}
+                  onChange={(e) => setEditCode(e.target.value)}
+                  className="h-8"
+                  autoFocus
+                  onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit(); }}
+                />
+                <Input value={editSymbol} onChange={(e) => setEditSymbol(e.target.value)} className="h-8" />
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-8" />
+                <div className="flex gap-1">
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}><Check className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}><X className="h-4 w-4" /></Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="text-sm font-mono">{c.code}</span>
+                <span className="text-sm text-muted-foreground">{c.symbol}</span>
+                <span className="text-sm">{c.name}</span>
+                <div className="flex gap-1">
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(c)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 text-destructive hover:text-destructive"
+                    onClick={() => deleteCurrency.mutateAsync(c.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+
+        {addingNew ? (
+          <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center pt-1">
+            <Input
+              value={newCode}
+              onChange={(e) => setNewCode(e.target.value)}
+              placeholder="USD"
+              className="h-8"
+              autoFocus
+              onKeyDown={(e) => { if (e.key === 'Enter') commitAdd(); if (e.key === 'Escape') { setAddingNew(false); } }}
+            />
+            <Input value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="$" className="h-8" />
+            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="US Dollar" className="h-8" />
+            <div className="flex gap-1">
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}><Check className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); }}><X className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => setAddingNew(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            Add Currency
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── PocketBase Status ─────────────────────────────────────────────────────────
 
 function PocketBaseStatus() {
   const [status, setStatus] = React.useState<'checking' | 'connected' | 'disconnected'>('checking');

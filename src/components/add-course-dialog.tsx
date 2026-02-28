@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronRight, FolderOpen, Loader2, ArrowUp, ArrowDown, ChevronDown, GripVertical } from 'lucide-react';
+import { ChevronRight, FolderOpen, Loader2, ArrowUp, ChevronDown, GripVertical } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -25,24 +25,22 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/use-toast';
-import { useTags } from '@/lib/hooks/use-courses';
+import { DialogTrigger } from '@/components/ui/dialog';
+import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
 import { cn } from '@/lib/utils';
 import type {
   BrowseFoldersResponse,
   BrowseFolderEntry,
   PreviewCourseResponse,
-  Tag,
 } from '@/types';
+import type { CourseDetailsFormValue } from '@/components/course-details-form';
 
 // ─── Local preview state types ────────────────────────────────────────────────
 
@@ -63,7 +61,7 @@ interface PreviewModule {
 interface PreviewCourse {
   folderPath: string;
   title: string;
-  tags: string[];
+  details: CourseDetailsFormValue;
   modules: PreviewModule[];
 }
 
@@ -240,6 +238,7 @@ function SortableModule({
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 type Step = 'browse' | 'scanning' | 'preview' | 'saving';
+type PreviewPanel = 'structure' | 'details';
 
 interface AddCourseDialogProps {
   onSuccess?: () => void;
@@ -251,6 +250,7 @@ interface AddCourseDialogProps {
 export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<Step>('browse');
+  const [previewPanel, setPreviewPanel] = useState<PreviewPanel>('structure');
 
   // Browse state
   const [browseData, setBrowseData] = useState<BrowseFoldersResponse | null>(null);
@@ -260,7 +260,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   const [preview, setPreview] = useState<PreviewCourse | null>(null);
 
   const { toast } = useToast();
-  const { data: allTags } = useTags();
 
   const moduleSensors = useSensors(
     useSensor(PointerSensor),
@@ -312,7 +311,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       setPreview({
         folderPath: data.folderPath,
         title: data.title,
-        tags: [],
+        details: emptyCourseDetailsForm(),
         modules: data.modules.map((m, mi) => ({
           id: `m-${mi}`,
           title: m.title,
@@ -327,6 +326,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       });
 
       setStep('preview');
+      setPreviewPanel('structure');
     } catch (err) {
       toast({
         title: 'Error',
@@ -338,12 +338,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   };
 
   // ── Preview mutations ────────────────────────────────────────────────────────
-
-  const toggleTag = (tagId: string) => {
-    setPreview((p) =>
-      p ? { ...p, tags: p.tags.includes(tagId) ? p.tags.filter((t) => t !== tagId) : [...p.tags, tagId] } : p
-    );
-  };
 
   const updateModuleTitle = (moduleIndex: number, value: string) => {
     setPreview((p) => {
@@ -414,10 +408,17 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     if (!preview) return;
     setStep('saving');
     try {
+      const { details } = preview;
       const body = {
         folderPath: preview.folderPath,
         title: preview.title,
-        tags: preview.tags,
+        tags: details.tags,
+        description: details.description || undefined,
+        source: details.source || undefined,
+        originalUrl: details.originalUrl || undefined,
+        cost: details.isFree ? 0 : (details.cost !== '' ? Number(details.cost) : undefined),
+        currency: !details.isFree && details.currency ? details.currency : undefined,
+        availableTill: details.availableTill || undefined,
         modules: preview.modules.map((m, mi) => ({
           title: m.title,
           folderPath: m.folderPath,
@@ -463,6 +464,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       setStep('browse');
       setBrowseData(null);
       setPreview(null);
+      setPreviewPanel('structure');
     }, 200);
   };
 
@@ -585,7 +587,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     </div>
   );
 
-  const renderPreviewStep = () => {
+  const renderStructurePanel = () => {
     if (!preview) return null;
     const allCollapsed = preview.modules.every((m) => m.collapsed);
 
@@ -605,26 +607,6 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
               onChange={(e) => setPreview((p) => (p ? { ...p, title: e.target.value } : p))}
             />
           </div>
-
-          {/* Tags */}
-          {allTags && allTags.length > 0 && (
-            <div className="space-y-2">
-              <Label>Tags</Label>
-              <div className="flex flex-wrap gap-2">
-                {allTags.map((tag: Tag) => (
-                  <label key={tag.id} className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox
-                      checked={preview.tags.includes(tag.id)}
-                      onCheckedChange={() => toggleTag(tag.id)}
-                    />
-                    <Badge variant="outline" style={{ borderColor: tag.color, color: tag.color }}>
-                      {tag.name}
-                    </Badge>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Modules & Lessons */}
           <div className="space-y-2">
@@ -678,6 +660,35 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           <Button variant="outline" onClick={() => setStep('browse')}>
             ← Back
           </Button>
+          <Button variant="outline" onClick={() => setPreviewPanel('details')}>
+            Course Details
+          </Button>
+          <Button onClick={handleSave}>Add Course</Button>
+        </DialogFooter>
+      </>
+    );
+  };
+
+  const renderDetailsPanel = () => {
+    if (!preview) return null;
+
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Course Details</DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[65vh] pr-2 py-2">
+          <CourseDetailsForm
+            value={preview.details}
+            onChange={(v) => setPreview((p) => (p ? { ...p, details: v } : p))}
+          />
+        </ScrollArea>
+
+        <DialogFooter className="mt-4">
+          <Button variant="outline" onClick={() => setPreviewPanel('structure')}>
+            ← Back to Preview
+          </Button>
           <Button onClick={handleSave}>Add Course</Button>
         </DialogFooter>
       </>
@@ -704,7 +715,8 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       <DialogContent className="max-w-2xl">
         {step === 'browse' && renderBrowseStep()}
         {step === 'scanning' && renderScanningStep()}
-        {step === 'preview' && renderPreviewStep()}
+        {step === 'preview' && previewPanel === 'structure' && renderStructurePanel()}
+        {step === 'preview' && previewPanel === 'details' && renderDetailsPanel()}
         {step === 'saving' && renderSavingStep()}
       </DialogContent>
     </Dialog>

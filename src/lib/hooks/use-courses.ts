@@ -67,7 +67,7 @@ export function useCourse(courseSlug: string) {
     queryFn: async () => {
       const course = await pb.collection(Collections.COURSES).getFirstListItem<Course>(
         `slug = "${courseSlug}"`,
-        { expand: 'tags' }
+        { expand: 'tags,source,currency' }
       );
 
       return course;
