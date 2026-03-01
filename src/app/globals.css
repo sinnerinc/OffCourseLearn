@@ -129,3 +129,8 @@
 .markdown-content a {
   @apply text-primary underline underline-offset-2;
 }
+
+/* Details/summary chevron rotation */
+details[open] .details-chevron {
+  transform: rotate(180deg);
+}

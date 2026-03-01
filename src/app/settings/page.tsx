@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { useTheme } from 'next-themes';
-import { Monitor, Moon, Sun, Info, Pencil, Trash2, Check, X, Plus } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Monitor, Moon, Sun, Pencil, Trash2, Check, X, Plus } from 'lucide-react';
+import { CardContent, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import {
   useSources,
   useCreateSource,
@@ -27,137 +32,142 @@ import {
   useUpdateCurrency,
   useDeleteCurrency,
 } from '@/lib/hooks/use-currencies';
-import type { Source, Currency } from '@/types';
-import packageJson from '../../../package.json';
+import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '@/lib/hooks';
+import type { Source, Currency, Tag } from '@/types';
+
+const ALL_SECTIONS = ['appearance', 'sources', 'tags', 'currencies'];
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const [openSections, setOpenSections] = React.useState<string[]>([]);
+
+  const allOpen = openSections.length === ALL_SECTIONS.length;
 
   return (
     <div className="container py-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">
-          Customize your learning experience
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">Customize your learning experience</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setOpenSections(allOpen ? [] : ALL_SECTIONS)}
+        >
+          {allOpen ? 'Collapse all' : 'Expand all'}
+        </Button>
       </div>
 
-      {/* Appearance */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Appearance</CardTitle>
-          <CardDescription>
-            Customize how OffCourseLearn looks on your device
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="theme">Theme</Label>
-              <p className="text-sm text-muted-foreground">
-                Select your preferred color scheme
-              </p>
+      <Accordion type="multiple" value={openSections} onValueChange={setOpenSections} className="space-y-3">
+        {/* Appearance */}
+        <AccordionItem value="appearance" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Appearance</p>
+              <CardDescription>Customize how OffCourseLearn looks on your device</CardDescription>
             </div>
-            <Select value={theme} onValueChange={setTheme}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Select theme" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">
-                  <div className="flex items-center gap-2">
-                    <Sun className="h-4 w-4" />
-                    Light
-                  </div>
-                </SelectItem>
-                <SelectItem value="dark">
-                  <div className="flex items-center gap-2">
-                    <Moon className="h-4 w-4" />
-                    Dark
-                  </div>
-                </SelectItem>
-                <SelectItem value="system">
-                  <div className="flex items-center gap-2">
-                    <Monitor className="h-4 w-4" />
-                    System
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="theme">Theme</Label>
+                  <p className="text-sm text-muted-foreground">Select your preferred colour scheme</p>
+                </div>
+                <Select value={theme} onValueChange={setTheme}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Select theme" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="light">
+                      <div className="flex items-center gap-2">
+                        <Sun className="h-4 w-4" />
+                        Light
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="dark">
+                      <div className="flex items-center gap-2">
+                        <Moon className="h-4 w-4" />
+                        Dark
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="system">
+                      <div className="flex items-center gap-2">
+                        <Monitor className="h-4 w-4" />
+                        System
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
 
-      {/* Sources */}
-      <SourcesCard />
-
-      {/* Currencies */}
-      <CurrenciesCard />
-
-      {/* About */}
-      <Card>
-        <CardHeader>
-          <CardTitle>About</CardTitle>
-          <CardDescription>
-            Information about OffCourseLearn
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Info className="h-5 w-5 text-muted-foreground mt-0.5" />
-            <div>
-              <p className="font-medium">OffCourseLearn</p>
-              <p className="text-sm text-muted-foreground">Version {packageJson.version}</p>
+        {/* Sources */}
+        <AccordionItem value="sources" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Sources</p>
+              <CardDescription>Platforms or sources where courses originate (e.g. Coursera, Udemy)</CardDescription>
             </div>
-          </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <SourcesSection />
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
 
-          <Separator />
+        {/* Tags */}
+        <AccordionItem value="tags" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Tags</p>
+              <CardDescription>Custom labels for organising your courses by topic or category</CardDescription>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <TagsSection />
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
 
-          <div className="text-sm text-muted-foreground space-y-2">
-            <p>
-              OffCourseLearn is a personal offline course learning tracker that helps you:
-            </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Organize and track your local course files</li>
-              <li>Watch videos with progress tracking</li>
-              <li>Take notes and create bookmarks</li>
-              <li>Tag and filter courses by topic</li>
-            </ul>
-          </div>
+        {/* Currencies */}
+        <AccordionItem value="currencies" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Currencies</p>
+              <CardDescription>Currencies used for course pricing</CardDescription>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <CurrenciesSection />
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
-          <Separator />
-
-          <div className="text-sm text-muted-foreground">
-            <p className="font-medium mb-1">Tech Stack:</p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Next.js 16 (App Router)</li>
-              <li>PocketBase (SQLite backend)</li>
-              <li>Tailwind CSS + shadcn/ui</li>
-              <li>TanStack Query</li>
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* PocketBase Status */}
-      <Card>
-        <CardHeader>
-          <CardTitle>PocketBase Connection</CardTitle>
-          <CardDescription>
-            Backend database status
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      {/* PocketBase Connection */}
+      <div className="border rounded-lg overflow-hidden">
+        <div className="px-6 py-4">
+          <p className="font-semibold">PocketBase Connection</p>
+          <p className="text-sm text-muted-foreground">Backend database status</p>
+        </div>
+        <CardContent className="pt-0 pb-4">
           <PocketBaseStatus />
         </CardContent>
-      </Card>
+      </div>
     </div>
   );
 }
 
-// ─── Sources Card ──────────────────────────────────────────────────────────────
+// ─── Sources Section ────────────────────────────────────────────────────────────
 
-function SourcesCard() {
+function SourcesSection() {
   const { data: sources = [] } = useSources();
   const createSource = useCreateSource();
   const updateSource = useUpdateSource();
@@ -189,93 +199,209 @@ function SourcesCard() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sources</CardTitle>
-        <CardDescription>
-          Platforms or sources where courses originate (e.g. Coursera, Udemy)
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {sources.map((source: Source) => (
-          <div key={source.id} className="flex items-center gap-2">
-            {editingId === source.id ? (
-              <>
-                <Input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="flex-1 h-8"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitEdit();
-                    if (e.key === 'Escape') cancelEdit();
-                  }}
-                  autoFocus
-                />
-                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}>
-                  <Check className="h-4 w-4" />
-                </Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className="flex-1 text-sm">{source.name}</span>
-                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(source)}>
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8 text-destructive hover:text-destructive"
-                  onClick={() => deleteSource.mutateAsync(source.id)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </>
-            )}
-          </div>
-        ))}
+    <div className="space-y-2">
+      {sources.map((source: Source) => (
+        <div key={source.id} className="flex items-center gap-2">
+          {editingId === source.id ? (
+            <>
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="flex-1 h-8"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitEdit();
+                  if (e.key === 'Escape') cancelEdit();
+                }}
+                autoFocus
+              />
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}>
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}>
+                <X className="h-4 w-4" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="flex-1 text-sm">{source.name}</span>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(source)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                onClick={() => deleteSource.mutateAsync(source.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          )}
+        </div>
+      ))}
 
-        {addingNew ? (
-          <div className="flex items-center gap-2 pt-1">
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Source name…"
-              className="flex-1 h-8"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') commitAdd();
-                if (e.key === 'Escape') { setAddingNew(false); setNewName(''); }
-              }}
-              autoFocus
-            />
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}>
-              <Check className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); setNewName(''); }}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2 gap-1.5"
-            onClick={() => setAddingNew(true)}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Source
+      {addingNew ? (
+        <div className="flex items-center gap-2 pt-1">
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Source name…"
+            className="flex-1 h-8"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitAdd();
+              if (e.key === 'Escape') { setAddingNew(false); setNewName(''); }
+            }}
+            autoFocus
+          />
+          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}>
+            <Check className="h-4 w-4" />
           </Button>
-        )}
-      </CardContent>
-    </Card>
+          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); setNewName(''); }}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => setAddingNew(true)}>
+          <Plus className="h-3.5 w-3.5" />
+          Add Source
+        </Button>
+      )}
+    </div>
   );
 }
 
-// ─── Currencies Card ───────────────────────────────────────────────────────────
+// ─── Tags Section ───────────────────────────────────────────────────────────────
 
-function CurrenciesCard() {
+const TAG_COLORS = [
+  '#ef4444', '#f97316', '#eab308', '#22c55e',
+  '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899',
+];
+
+function TagsSection() {
+  const { data: tags = [] } = useTags();
+  const createTag = useCreateTag();
+  const updateTag = useUpdateTag();
+  const deleteTag = useDeleteTag();
+
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editName, setEditName] = React.useState('');
+  const [editColor, setEditColor] = React.useState(TAG_COLORS[0]);
+  const [addingNew, setAddingNew] = React.useState(false);
+  const [newName, setNewName] = React.useState('');
+  const [newColor, setNewColor] = React.useState(TAG_COLORS[0]);
+
+  const startEdit = (tag: Tag) => {
+    setEditingId(tag.id);
+    setEditName(tag.name);
+    setEditColor(tag.color);
+  };
+
+  const commitEdit = async () => {
+    if (!editingId || !editName.trim()) return;
+    await updateTag.mutateAsync({ tagId: editingId, data: { name: editName.trim(), color: editColor } });
+    setEditingId(null);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const commitAdd = async () => {
+    if (!newName.trim()) return;
+    await createTag.mutateAsync({ name: newName.trim(), color: newColor });
+    setNewName('');
+    setNewColor(TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)]);
+    setAddingNew(false);
+  };
+
+  return (
+    <div className="space-y-2">
+      {tags.map((tag: Tag) => (
+        <div key={tag.id} className="flex items-center gap-2">
+          {editingId === tag.id ? (
+            <>
+              <input
+                type="color"
+                value={editColor}
+                onChange={(e) => setEditColor(e.target.value)}
+                className="h-8 w-8 rounded cursor-pointer border border-input p-0.5 shrink-0"
+                title="Pick colour"
+              />
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="flex-1 h-8"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitEdit();
+                  if (e.key === 'Escape') cancelEdit();
+                }}
+                autoFocus
+              />
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}>
+                <Check className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}>
+                <X className="h-4 w-4" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
+              <span className="flex-1 text-sm">{tag.name}</span>
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(tag)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                onClick={() => deleteTag.mutateAsync(tag.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          )}
+        </div>
+      ))}
+
+      {addingNew ? (
+        <div className="flex items-center gap-2 pt-1">
+          <input
+            type="color"
+            value={newColor}
+            onChange={(e) => setNewColor(e.target.value)}
+            className="h-8 w-8 rounded cursor-pointer border border-input p-0.5 shrink-0"
+            title="Pick colour"
+          />
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Tag name…"
+            className="flex-1 h-8"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitAdd();
+              if (e.key === 'Escape') { setAddingNew(false); setNewName(''); }
+            }}
+            autoFocus
+          />
+          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}>
+            <Check className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); setNewName(''); }}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => setAddingNew(true)}>
+          <Plus className="h-3.5 w-3.5" />
+          Add Tag
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// ─── Currencies Section ─────────────────────────────────────────────────────────
+
+function CurrenciesSection() {
   const { data: currencies = [] } = useCurrencies();
   const createCurrency = useCreateCurrency();
   const updateCurrency = useUpdateCurrency();
@@ -320,102 +446,95 @@ function CurrenciesCard() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Currencies</CardTitle>
-        <CardDescription>
-          Currencies used for course pricing
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {/* Header row */}
-        <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 text-xs font-medium text-muted-foreground px-1">
-          <span>Code</span>
-          <span>Symbol</span>
-          <span>Name</span>
-          <span className="w-16" />
+    <div className="space-y-2">
+      <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 text-xs font-medium text-muted-foreground px-1">
+        <span>Code</span>
+        <span>Symbol</span>
+        <span>Name</span>
+        <span className="w-16" />
+      </div>
+
+      {currencies.map((c: Currency) => (
+        <div key={c.id} className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center">
+          {editingId === c.id ? (
+            <>
+              <Input
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value)}
+                className="h-8"
+                autoFocus
+                onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit(); }}
+              />
+              <Input value={editSymbol} onChange={(e) => setEditSymbol(e.target.value)} className="h-8" />
+              <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-8" />
+              <div className="flex gap-1">
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}><Check className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}><X className="h-4 w-4" /></Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="text-sm font-mono">{c.code}</span>
+              <span className="text-sm text-muted-foreground">{c.symbol}</span>
+              <span className="text-sm">{c.name}</span>
+              <div className="flex gap-1">
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(c)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8 text-destructive hover:text-destructive"
+                  onClick={() => deleteCurrency.mutateAsync(c.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </>
+          )}
         </div>
+      ))}
 
-        {currencies.map((c: Currency) => (
-          <div key={c.id} className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center">
-            {editingId === c.id ? (
-              <>
-                <Input
-                  value={editCode}
-                  onChange={(e) => setEditCode(e.target.value)}
-                  className="h-8"
-                  autoFocus
-                  onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit(); }}
-                />
-                <Input value={editSymbol} onChange={(e) => setEditSymbol(e.target.value)} className="h-8" />
-                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-8" />
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitEdit}><Check className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelEdit}><X className="h-4 w-4" /></Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <span className="text-sm font-mono">{c.code}</span>
-                <span className="text-sm text-muted-foreground">{c.symbol}</span>
-                <span className="text-sm">{c.name}</span>
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(c)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 text-destructive hover:text-destructive"
-                    onClick={() => deleteCurrency.mutateAsync(c.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </>
-            )}
+      {addingNew ? (
+        <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center pt-1">
+          <Input
+            value={newCode}
+            onChange={(e) => setNewCode(e.target.value)}
+            placeholder="USD"
+            className="h-8"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === 'Enter') commitAdd(); if (e.key === 'Escape') { setAddingNew(false); } }}
+          />
+          <Input value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="$" className="h-8" />
+          <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="US Dollar" className="h-8" />
+          <div className="flex gap-1">
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}><Check className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); }}><X className="h-4 w-4" /></Button>
           </div>
-        ))}
-
-        {addingNew ? (
-          <div className="grid grid-cols-[80px_60px_1fr_auto] gap-2 items-center pt-1">
-            <Input
-              value={newCode}
-              onChange={(e) => setNewCode(e.target.value)}
-              placeholder="USD"
-              className="h-8"
-              autoFocus
-              onKeyDown={(e) => { if (e.key === 'Enter') commitAdd(); if (e.key === 'Escape') { setAddingNew(false); } }}
-            />
-            <Input value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="$" className="h-8" />
-            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="US Dollar" className="h-8" />
-            <div className="flex gap-1">
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={commitAdd}><Check className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setAddingNew(false); }}><X className="h-4 w-4" /></Button>
-            </div>
-          </div>
-        ) : (
-          <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => setAddingNew(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            Add Currency
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => setAddingNew(true)}>
+          <Plus className="h-3.5 w-3.5" />
+          Add Currency
+        </Button>
+      )}
+    </div>
   );
 }
 
-// ─── PocketBase Status ─────────────────────────────────────────────────────────
+// ─── PocketBase Status ──────────────────────────────────────────────────────────
 
 function PocketBaseStatus() {
   const [status, setStatus] = React.useState<'checking' | 'connected' | 'disconnected'>('checking');
+  const [pocketbaseUrl, setPocketbaseUrl] = React.useState<string>('');
 
   React.useEffect(() => {
     async function checkStatus() {
       try {
         const configRes = await fetch('/api/config');
-        const { pocketbaseUrl } = await configRes.json();
-        const response = await fetch(`${pocketbaseUrl}/api/health`);
+        const config = await configRes.json();
+        setPocketbaseUrl(config.pocketbaseUrl);
+        const response = await fetch(`${config.pocketbaseUrl}/api/health`);
         setStatus(response.ok ? 'connected' : 'disconnected');
       } catch {
         setStatus('disconnected');
@@ -428,23 +547,31 @@ function PocketBaseStatus() {
   }, []);
 
   return (
-    <div className="flex items-center gap-3">
-      <div
-        className={`w-3 h-3 rounded-full ${
-          status === 'checking'
-            ? 'bg-yellow-500 animate-pulse'
+    <div className="space-y-3">
+      {pocketbaseUrl && (
+        <div className="text-sm">
+          <span className="text-muted-foreground">URL: </span>
+          <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{pocketbaseUrl}</code>
+        </div>
+      )}
+      <div className="flex items-center gap-3">
+        <div
+          className={`w-3 h-3 rounded-full shrink-0 ${
+            status === 'checking'
+              ? 'bg-yellow-500 animate-pulse'
+              : status === 'connected'
+              ? 'bg-green-500'
+              : 'bg-red-500'
+          }`}
+        />
+        <span className="text-sm">
+          {status === 'checking'
+            ? 'Checking connection…'
             : status === 'connected'
-            ? 'bg-green-500'
-            : 'bg-red-500'
-        }`}
-      />
-      <span className="text-sm">
-        {status === 'checking'
-          ? 'Checking connection...'
-          : status === 'connected'
-          ? 'Connected to PocketBase'
-          : 'Not connected - Make sure PocketBase is running'}
-      </span>
+            ? 'Connected to PocketBase'
+            : 'Not connected — make sure PocketBase is running'}
+        </span>
+      </div>
     </div>
   );
 }

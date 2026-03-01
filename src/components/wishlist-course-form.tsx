@@ -86,34 +86,34 @@ export function WishlistCourseForm({ value, onChange }: WishlistCourseFormProps)
               Free
             </label>
           </div>
-          {!value.isFree && (
-            <div className="flex gap-2">
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                placeholder="0.00"
-                value={value.cost}
-                onChange={(e) => set('cost', e.target.value)}
-                className="flex-1"
-              />
-              <Select
-                value={value.currency ?? ''}
-                onValueChange={(v) => set('currency', v || null)}
-              >
-                <SelectTrigger className="w-[130px]">
-                  <SelectValue placeholder="Currency" />
-                </SelectTrigger>
-                <SelectContent>
-                  {currencies.map((c: Currency) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.code}{c.symbol ? ` (${c.symbol})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="0.00"
+              value={value.isFree ? '' : value.cost}
+              onChange={(e) => set('cost', e.target.value)}
+              className="flex-1"
+              disabled={value.isFree}
+            />
+            <Select
+              value={value.isFree ? '' : (value.currency ?? '')}
+              onValueChange={(v) => set('currency', v || null)}
+              disabled={value.isFree}
+            >
+              <SelectTrigger className="w-[130px]">
+                <SelectValue placeholder="Currency" />
+              </SelectTrigger>
+              <SelectContent>
+                {currencies.map((c: Currency) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.code}{c.symbol ? ` (${c.symbol})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 

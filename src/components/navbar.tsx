@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, Home, Tags, Settings, Bookmark, Package, Library, ChevronDown, LogOut } from 'lucide-react';
+import { BookOpen, Home, Info, Settings, Bookmark, Package, Library, ChevronDown, LogOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -15,11 +15,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-const navItems = [
+const navItemsBefore = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/courses', label: 'Courses', icon: BookOpen },
-  { href: '/tags', label: 'Tags', icon: Tags },
+];
+
+const navItemsAfter = [
   { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/about', label: 'About', icon: Info },
 ];
 
 const libraryItems = [
@@ -54,10 +57,9 @@ export function Navbar() {
         </div>
 
         <nav className="flex items-center space-x-6 text-sm font-medium flex-1">
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {navItemsBefore.map(({ href, label, icon: Icon }) => {
             const isActive =
               pathname === href || (href !== '/' && pathname.startsWith(href));
-
             return (
               <Link
                 key={href}
@@ -73,7 +75,7 @@ export function Navbar() {
             );
           })}
 
-          {/* Library dropdown */}
+          {/* Library dropdown — directly after Courses */}
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn(
@@ -105,6 +107,23 @@ export function Navbar() {
               })}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {navItemsAfter.map(({ href, label, icon: Icon }) => {
+            const isActive = pathname === href || pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  'flex items-center gap-2 transition-colors hover:text-foreground/80',
+                  isActive ? 'text-foreground' : 'text-foreground/60'
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center space-x-2">
