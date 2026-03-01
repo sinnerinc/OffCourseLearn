@@ -6,6 +6,7 @@ const PUBLIC_PATHS = [
   '/setup',
   '/api/auth',
   '/api/config',
+  '/pb',
 ];
 
 function isPublicPath(pathname: string): boolean {
