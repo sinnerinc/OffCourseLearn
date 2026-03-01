@@ -484,13 +484,14 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     return (
       <div className="flex items-center gap-1 text-sm text-muted-foreground flex-wrap mb-3">
         <button className="hover:text-foreground font-medium" onClick={() => handleNavigate(basePath)}>
-          root
+          / courses
         </button>
         {segments.map((seg, i) => {
           const segPath = basePath + '/' + segments.slice(0, i + 1).join('/');
           return (
             <React.Fragment key={segPath}>
-              <ChevronRight className="h-3 w-3 shrink-0" />
+              {/* <ChevronRight className="h-3 w-3 shrink-0" />  */}
+              <div className="gtext-muted-foreground"> / </div>
               <button className="hover:text-foreground" onClick={() => handleNavigate(segPath)}>
                 {seg}
               </button>

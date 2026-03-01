@@ -20,7 +20,7 @@ export function useOtherCourses(includeArchived = false) {
     queryKey: otherCoursesKeys.list(includeArchived),
     queryFn: async () => {
       const options: any = {
-        expand: 'tags,currency',
+        expand: 'tags,source,currency',
       };
 
       if (!includeArchived) {

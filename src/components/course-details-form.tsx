@@ -125,7 +125,7 @@ export function CourseDetailsForm({ value, onChange }: CourseDetailsFormProps) {
 
       {/* Available Till */}
       <div className="space-y-1.5">
-        <Label htmlFor="details-available-till">Available Till</Label>
+        <Label htmlFor="details-available-till">Available till</Label>
         <Input
           id="details-available-till"
           type="date"

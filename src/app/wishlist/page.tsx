@@ -144,7 +144,6 @@ function AddWishlistDialog({
 
 function WishlistCard({ course }: { course: WishlistCourse }) {
   const isArchived = course.status === 'archived';
-  const costDisplay = formatCost(course);
   const source = course.expand?.source;
 
   return (
@@ -162,16 +161,9 @@ function WishlistCard({ course }: { course: WishlistCourse }) {
             )}
           </div>
           {source && (
-            <p className="text-sm text-muted-foreground">{source.name}</p>
+            <p className="text-sm text-muted-foreground">on {source.name}</p>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            {costDisplay != null && (
-              <Badge variant="outline" className="text-xs">{costDisplay}</Badge>
-            )}
-            {course.originalUrl && (
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
-            )}
-          </div>
+          
           {course.expand?.tags && course.expand.tags.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {course.expand.tags.map((tag: Tag) => (
@@ -232,7 +224,7 @@ export default function WishlistPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Wishlist</h1>
-          <p className="text-muted-foreground">Courses you&apos;d like to take someday</p>
+          <p className="text-muted-foreground">Keep track of courses and trainings you&apos;d like to take someday but not just yet</p>
         </div>
         <Button onClick={() => setShowAddDialog(true)}>
           <Plus className="h-4 w-4 mr-2" />

@@ -138,7 +138,7 @@ export function OtherCourseForm({ value, onChange }: OtherCourseFormProps) {
 
       {/* Available Till */}
       <div className="space-y-1.5">
-        <Label htmlFor="oc-available-till">Available Till</Label>
+        <Label htmlFor="oc-available-till">Available till</Label>
         <Input
           id="oc-available-till"
           type="date"

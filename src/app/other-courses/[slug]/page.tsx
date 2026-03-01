@@ -334,9 +334,9 @@ export default function OtherCourseDetailPage({ params }: OtherCourseDetailPageP
           {course.availableTill && (
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Available Till
+                Available till
               </p>
-              <p className="text-sm">{formatDate(course.availableTill)}</p>
+              <p className="text-sm">{formatDate(course.availableTill)}</p> sss
             </div>
           )}
 

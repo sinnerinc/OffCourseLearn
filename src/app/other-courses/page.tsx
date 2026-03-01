@@ -39,18 +39,6 @@ import type { OtherCourseFormValue } from '@/components/other-course-form';
 
 type StatusFilter = 'active' | 'archived' | 'all';
 
-function formatCost(course: OtherCourse): string | null {
-  if (course.cost == null) return null;
-  if (course.cost === 0) return 'Free';
-  const currency = course.expand?.currency;
-  if (currency) {
-    return currency.symbol
-      ? `${course.cost} ${currency.symbol}`
-      : `${course.cost} ${currency.code}`;
-  }
-  return String(course.cost);
-}
-
 function formatDate(dateStr: string): string {
   try {
     return new Date(dateStr).toLocaleDateString(undefined, {
@@ -134,7 +122,7 @@ function AddOtherCourseDialog({
         <DialogHeader>
           <DialogTitle>Add Other Course</DialogTitle>
           <DialogDescription>
-            Track a course you&apos;ve bought but haven&apos;t downloaded or it&apos;s not a video course.
+            Track a course you signed up for but haven&apos;t downloaded yet.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[65vh] pr-2">
@@ -166,39 +154,32 @@ function AddOtherCourseDialog({
 
 function OtherCourseCard({ course }: { course: OtherCourse }) {
   const isArchived = course.status === 'archived';
-  const costStr = formatCost(course);
+  const source = course.expand?.source;
 
   return (
     <Link href={`/other-courses/${course.slug}`}>
       <Card
-        className={`h-full transition-colors hover:border-primary/50 cursor-pointer ${
-          isArchived ? 'opacity-60' : ''
-        }`}
+        className={`h-full transition-colors hover:border-primary/50 cursor-pointer ${isArchived ? 'opacity-60' : ''
+          }`}
       >
         <CardContent className="p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold leading-tight line-clamp-2">{course.name}</h3>
             {isArchived && (
-              <Badge variant="secondary" className="shrink-0 text-xs">
-                Archived
-              </Badge>
+              <Badge variant="secondary" className="shrink-0 text-xs">Archived</Badge>
             )}
           </div>
+          {source && (
+            <p className="text-sm text-muted-foreground">on {source.name}</p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            {costStr && (
-              <Badge variant="outline" className="text-xs">
-                {costStr}
-              </Badge>
-            )}
             {course.availableTill && (
               <span className="text-xs text-muted-foreground">
-                Till {formatDate(course.availableTill)}
+                Available till {formatDate(course.availableTill)}
               </span>
             )}
-            {course.originalUrl && (
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
-            )}
           </div>
+
           {course.expand?.tags && course.expand.tags.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {course.expand.tags.map((tag: Tag) => (
@@ -214,6 +195,7 @@ function OtherCourseCard({ course }: { course: OtherCourse }) {
             </div>
           )}
         </CardContent>
+
       </Card>
     </Link>
   );
@@ -259,7 +241,7 @@ export default function OtherCoursesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Other Courses</h1>
-          <p className="text-muted-foreground">Courses you&apos;ve bought but haven&apos;t downloaded yet, or non-video courses</p>
+          <p className="text-muted-foreground">Keep track of courses you signed up for but haven&apos;t downloaded yet or maybe they&apos;re not video courses</p>
         </div>
         <Button onClick={() => setShowAddDialog(true)}>
           <Plus className="h-4 w-4 mr-2" />
