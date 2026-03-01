@@ -8,8 +8,33 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CourseCard } from '@/components/course-card';
 import { CourseFilters } from '@/components/course-filters';
 import { AddCourseDialog } from '@/components/add-course-dialog';
+import {
+  CourseListView,
+  ViewToggle,
+  STATUS_CONFIG,
+  formatCostDisplay,
+  useViewMode,
+  type ListRow,
+} from '@/components/course-list-view';
 import { useCourses, useTags } from '@/lib/hooks';
-import type { CourseFilters as CourseFiltersType } from '@/types';
+import type { CourseFilters as CourseFiltersType, Course } from '@/types';
+
+function toListRow(course: Course): ListRow {
+  const sc = STATUS_CONFIG[course.status] ?? { label: course.status, className: 'bg-muted text-muted-foreground' };
+  return {
+    id: course.id,
+    href: `/courses/${course.slug}`,
+    title: course.title,
+    status: course.status,
+    statusLabel: sc.label,
+    statusClassName: sc.className,
+    source: course.expand?.source?.name,
+    url: course.originalUrl,
+    cost: course.cost,
+    costDisplay: formatCostDisplay(course.cost, course.expand?.currency),
+    tags: Array.isArray(course.expand?.tags) ? course.expand.tags : [],
+  };
+}
 
 export default function CoursesPage() {
   const [filters, setFilters] = useState<CourseFiltersType>({
@@ -17,16 +42,14 @@ export default function CoursesPage() {
     tags: [],
     search: '',
   });
+  const [viewMode, setViewMode] = useViewMode();
 
   const { data: courses, isLoading, refetch } = useCourses(filters);
   const { data: tags } = useTags();
 
   const filteredCourses = useMemo(() => {
     if (!courses) return [];
-
     let result = [...courses];
-
-    // Client-side search for more flexibility
     if (filters.search) {
       const searchLower = filters.search.toLowerCase();
       result = result.filter(
@@ -35,9 +58,12 @@ export default function CoursesPage() {
           course.description?.toLowerCase().includes(searchLower)
       );
     }
-
     return result;
   }, [courses, filters.search]);
+
+  const listRows = useMemo(() => filteredCourses.map(toListRow), [filteredCourses]);
+
+  const hasFilters = !!(filters.search || filters.tags?.length || filters.status !== 'all');
 
   return (
     <div className="container py-6 space-y-6">
@@ -45,9 +71,7 @@ export default function CoursesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Courses</h1>
-          <p className="text-muted-foreground">
-            Browse and manage your courses
-          </p>
+          <p className="text-muted-foreground">Browse and manage your courses</p>
         </div>
         <AddCourseDialog onSuccess={() => refetch()}>
           <Button>
@@ -57,14 +81,15 @@ export default function CoursesPage() {
         </AddCourseDialog>
       </div>
 
-      {/* Filters */}
-      <CourseFilters
-        filters={filters}
-        onChange={setFilters}
-        availableTags={tags || []}
-      />
+      {/* Filters + view toggle */}
+      <div className="flex items-start gap-3">
+        <div className="flex-1">
+          <CourseFilters filters={filters} onChange={setFilters} availableTags={tags || []} />
+        </div>
+        <ViewToggle view={viewMode} onChange={setViewMode} />
+      </div>
 
-      {/* Course Grid */}
+      {/* Content */}
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[...Array(8)].map((_, i) => (
@@ -79,26 +104,26 @@ export default function CoursesPage() {
           ))}
         </div>
       ) : filteredCourses.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredCourses.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              tags={course.expand?.tags}
-            />
-          ))}
-        </div>
+        viewMode === 'grid' ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} tags={course.expand?.tags} />
+            ))}
+          </div>
+        ) : (
+          <CourseListView rows={listRows} />
+        )
       ) : (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">No courses found</h3>
             <p className="text-muted-foreground text-center mb-4">
-              {filters.search || filters.tags?.length || filters.status !== 'all'
-                ? 'Try adjusting your filters to find what you\'re looking for.'
+              {hasFilters
+                ? "Try adjusting your filters to find what you're looking for."
                 : 'Add your first course to start tracking your learning progress.'}
             </p>
-            {!filters.search && !filters.tags?.length && filters.status === 'all' && (
+            {!hasFilters && (
               <AddCourseDialog onSuccess={() => refetch()}>
                 <Button>
                   <FolderOpen className="h-4 w-4 mr-2" />

@@ -44,7 +44,7 @@ export function useCourses(filters: CourseFilters = {}) {
       const filter = filterParts.join(' && ');
 
       const options: any = {
-        expand: 'tags',
+        expand: 'tags,source,currency',
       };
 
       if (filter) {

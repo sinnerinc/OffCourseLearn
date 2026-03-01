@@ -34,10 +34,35 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { useOtherCourses, useCreateOtherCourse, useTags } from '@/lib/hooks';
 import { OtherCourseForm, emptyOtherCourseForm } from '@/components/other-course-form';
+import {
+  CourseListView,
+  ViewToggle,
+  STATUS_CONFIG,
+  formatCostDisplay,
+  useViewMode,
+  type ListRow,
+} from '@/components/course-list-view';
 import type { OtherCourse, Tag, CreateOtherCourseRequest } from '@/types';
 import type { OtherCourseFormValue } from '@/components/other-course-form';
 
 type StatusFilter = 'active' | 'archived' | 'all';
+
+function toListRow(course: OtherCourse): ListRow {
+  const sc = STATUS_CONFIG[course.status] ?? { label: course.status, className: 'bg-muted text-muted-foreground' };
+  return {
+    id: course.id,
+    href: `/other-courses/${course.slug}`,
+    title: course.name,
+    status: course.status,
+    statusLabel: sc.label,
+    statusClassName: sc.className,
+    source: course.expand?.source?.name,
+    url: course.originalUrl,
+    cost: course.cost,
+    costDisplay: formatCostDisplay(course.cost, course.expand?.currency),
+    tags: course.expand?.tags ?? [],
+  };
+}
 
 function formatDate(dateStr: string): string {
   try {
@@ -203,6 +228,7 @@ function OtherCourseCard({ course }: { course: OtherCourse }) {
 
 export default function OtherCoursesPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [viewMode, setViewMode] = useViewMode();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [tagFilter, setTagFilter] = useState<string[]>([]);
@@ -222,6 +248,7 @@ export default function OtherCoursesPage() {
   }, [allCourses, statusFilter, search, tagFilter]);
 
   const hasActiveFilters = search || statusFilter !== 'active' || tagFilter.length > 0;
+  const listRows = useMemo(() => courses.map(toListRow), [courses]);
 
   const handleTagToggle = (tagId: string) => {
     setTagFilter((prev) =>
@@ -249,8 +276,9 @@ export default function OtherCoursesPage() {
         </Button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Filters + view toggle */}
+      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-center gap-3 flex-1">
         {/* Search */}
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -327,6 +355,8 @@ export default function OtherCoursesPage() {
           </Button>
         )}
       </div>
+      <ViewToggle view={viewMode} onChange={setViewMode} />
+      </div>
 
       {/* Active tag badges */}
       {tagFilter.length > 0 && tags && (
@@ -364,11 +394,15 @@ export default function OtherCoursesPage() {
           ))}
         </div>
       ) : courses.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {courses.map((course) => (
-            <OtherCourseCard key={course.id} course={course} />
-          ))}
-        </div>
+        viewMode === 'grid' ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {courses.map((course) => (
+              <OtherCourseCard key={course.id} course={course} />
+            ))}
+          </div>
+        ) : (
+          <CourseListView rows={listRows} />
+        )
       ) : (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
