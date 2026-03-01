@@ -210,3 +210,36 @@ export interface CreateWishlistCourseRequest {
   notes?: string;
   tags?: string[];
 }
+
+export type OtherCourseStatus = 'active' | 'archived';
+
+export interface OtherCourse extends RecordModel {
+  name: string;
+  slug: string;
+  description?: string;
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
+  notes?: string;
+  tags?: string[];
+  availableTill?: string;
+  status: OtherCourseStatus;
+  expand?: {
+    tags?: Tag[];
+    source?: Source;
+    currency?: Currency;
+  };
+}
+
+export interface CreateOtherCourseRequest {
+  name: string;
+  description?: string;
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
+  notes?: string;
+  tags?: string[];
+  availableTill?: string;
+}

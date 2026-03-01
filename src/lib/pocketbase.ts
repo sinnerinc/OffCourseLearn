@@ -90,6 +90,7 @@ export const Collections = {
   WISHLIST_COURSES: 'wishlist_courses',
   SOURCES: 'sources',
   CURRENCIES: 'currencies',
+  OTHER_COURSES: 'other_courses',
 } as const;
 
 export type CollectionName = typeof Collections[keyof typeof Collections];

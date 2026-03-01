@@ -3,20 +3,34 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Home, Tags, Settings, Bookmark } from 'lucide-react';
+import { BookOpen, Home, Tags, Settings, Bookmark, Package, Library, ChevronDown } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/courses', label: 'Courses', icon: BookOpen },
-  { href: '/wishlist', label: 'Wishlist', icon: Bookmark },
   { href: '/tags', label: 'Tags', icon: Tags },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+const libraryItems = [
+  { href: '/wishlist', label: 'Wishlist', icon: Bookmark },
+  { href: '/other-courses', label: 'Other Courses', icon: Package },
+];
+
 export function Navbar() {
   const pathname = usePathname();
+
+  const isLibraryActive = libraryItems.some(
+    ({ href }) => pathname === href || pathname.startsWith(href)
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -47,6 +61,39 @@ export function Navbar() {
               </Link>
             );
           })}
+
+          {/* Library dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={cn(
+                'flex items-center gap-2 transition-colors hover:text-foreground/80 outline-none',
+                isLibraryActive ? 'text-foreground' : 'text-foreground/60'
+              )}
+            >
+              <Library className="h-4 w-4" />
+              Library
+              <ChevronDown className="h-3 w-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {libraryItems.map(({ href, label, icon: Icon }) => {
+                const isActive = pathname === href || pathname.startsWith(href);
+                return (
+                  <DropdownMenuItem key={href} asChild>
+                    <Link
+                      href={href}
+                      className={cn(
+                        'flex items-center gap-2 w-full',
+                        isActive ? 'text-foreground' : 'text-foreground/70'
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </Link>
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
 
         <div className="flex items-center space-x-2">
