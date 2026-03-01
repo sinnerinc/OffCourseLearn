@@ -62,6 +62,7 @@ COPY --from=builder /app/package.json ./package.json
 # Copy built application
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/version-history.md ./version-history.md
 
 # Copy PocketBase binary and migrations
 COPY --from=pocketbase-fetcher /usr/local/bin/pocketbase /pb/pocketbase
