@@ -2,10 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { BookOpen, Home, Tags, Settings, Bookmark, Package, Library, ChevronDown } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { BookOpen, Home, Tags, Settings, Bookmark, Package, Library, ChevronDown, LogOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { getPocketBase } from '@/lib/pocketbase';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +29,15 @@ const libraryItems = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    const pb = getPocketBase();
+    pb.authStore.clear();
+    // Ensure cookie is deleted
+    document.cookie = 'pb_auth=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    router.push('/login');
+  };
 
   const isLibraryActive = libraryItems.some(
     ({ href }) => pathname === href || pathname.startsWith(href)
@@ -98,6 +109,14 @@ export function Navbar() {
 
         <div className="flex items-center space-x-2">
           <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleLogout}
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
         </div>
       </div>
     </header>

@@ -64,9 +64,9 @@ export function getPocketBase(): PocketBase {
   // Load auth from localStorage if available
   clientInstance.authStore.loadFromCookie(document.cookie);
 
-  // Update cookie on auth change
+  // Update cookie on auth change (secure: false for LAN HTTP access)
   clientInstance.authStore.onChange(() => {
-    document.cookie = clientInstance!.authStore.exportToCookie({ httpOnly: false });
+    document.cookie = clientInstance!.authStore.exportToCookie({ httpOnly: false, secure: false });
   });
 
   return clientInstance;
