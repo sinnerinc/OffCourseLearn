@@ -20,7 +20,7 @@ export function useWishlistCourses(includeArchived = false) {
     queryKey: wishlistKeys.list(includeArchived),
     queryFn: async () => {
       const options: any = {
-        expand: 'tags',
+        expand: 'tags,source,currency',
       };
 
       if (!includeArchived) {
@@ -40,7 +40,7 @@ export function useWishlistCourse(slug: string) {
     queryFn: async () => {
       return pb.collection(Collections.WISHLIST_COURSES).getFirstListItem<WishlistCourse>(
         `slug = "${slug}"`,
-        { expand: 'tags' }
+        { expand: 'tags,source,currency' }
       );
     },
     enabled: !!slug,

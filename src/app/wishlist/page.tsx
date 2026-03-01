@@ -8,9 +8,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Dialog,
   DialogContent,
@@ -20,12 +20,22 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
-import {
-  useWishlistCourses,
-  useCreateWishlistCourse,
-  useTags,
-} from '@/lib/hooks';
-import type { Tag, WishlistCourse, CreateWishlistCourseRequest } from '@/types';
+import { useWishlistCourses, useCreateWishlistCourse } from '@/lib/hooks';
+import { WishlistCourseForm, emptyWishlistCourseForm } from '@/components/wishlist-course-form';
+import type { WishlistCourse, Tag, Currency } from '@/types';
+import type { WishlistCourseFormValue } from '@/components/wishlist-course-form';
+
+function formatCost(course: WishlistCourse): string | null {
+  if (course.cost == null) return null;
+  if (course.cost === 0) return 'Free';
+  const currency = course.expand?.currency;
+  if (currency) {
+    return currency.symbol
+      ? `${course.cost} ${currency.symbol}`
+      : `${course.cost} ${currency.code}`;
+  }
+  return String(course.cost);
+}
 
 function AddWishlistDialog({
   open,
@@ -35,34 +45,19 @@ function AddWishlistDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { toast } = useToast();
-  const { data: allTags } = useTags();
   const createWishlistCourse = useCreateWishlistCourse();
 
   const [name, setName] = useState('');
-  const [authors, setAuthors] = useState('');
-  const [url, setUrl] = useState('');
-  const [price, setPrice] = useState('');
-  const [notes, setNotes] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [details, setDetails] = useState<WishlistCourseFormValue>(emptyWishlistCourseForm());
 
   const resetForm = () => {
     setName('');
-    setAuthors('');
-    setUrl('');
-    setPrice('');
-    setNotes('');
-    setSelectedTags([]);
+    setDetails(emptyWishlistCourseForm());
   };
 
   const handleClose = () => {
     resetForm();
     onOpenChange(false);
-  };
-
-  const toggleTag = (tagId: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
-    );
   };
 
   const handleSubmit = async () => {
@@ -75,17 +70,17 @@ function AddWishlistDialog({
       return;
     }
 
-    const data: CreateWishlistCourseRequest = {
-      name: name.trim(),
-      ...(authors.trim() && { authors: authors.trim() }),
-      ...(url.trim() && { url: url.trim() }),
-      ...(price !== '' && !isNaN(Number(price)) && { price: Number(price) }),
-      ...(notes.trim() && { notes: notes.trim() }),
-      ...(selectedTags.length > 0 && { tags: selectedTags }),
-    };
-
     try {
-      await createWishlistCourse.mutateAsync(data);
+      await createWishlistCourse.mutateAsync({
+        name: name.trim(),
+        description: details.description || undefined,
+        source: details.source || undefined,
+        originalUrl: details.originalUrl || undefined,
+        cost: details.isFree ? 0 : (details.cost !== '' ? Number(details.cost) : undefined),
+        currency: !details.isFree && details.currency ? details.currency : undefined,
+        notes: details.notes || undefined,
+        tags: details.tags.length > 0 ? details.tags : undefined,
+      });
       toast({
         title: 'Added to wishlist',
         description: `"${name.trim()}" has been added to your wishlist.`,
@@ -102,91 +97,30 @@ function AddWishlistDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add to Wishlist</DialogTitle>
-          <DialogDescription>
-            Track a course you&apos;d like to take someday.
-          </DialogDescription>
+          <DialogDescription>Track a course you&apos;d like to take someday.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-2">
-          <div className="space-y-2">
-            <Label htmlFor="wishlist-name">Course Name *</Label>
-            <Input
-              id="wishlist-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Advanced TypeScript Patterns"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wishlist-authors">Author(s)</Label>
-            <Input
-              id="wishlist-authors"
-              value={authors}
-              onChange={(e) => setAuthors(e.target.value)}
-              placeholder="e.g. Jane Doe"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wishlist-url">URL</Label>
-            <Input
-              id="wishlist-url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://..."
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wishlist-price">Price</Label>
-            <Input
-              id="wishlist-price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wishlist-notes">Notes</Label>
-            <Textarea
-              id="wishlist-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Why do you want to take this course?"
-              rows={3}
-            />
-          </div>
-          {allTags && allTags.length > 0 && (
-            <div className="space-y-2">
-              <Label>Tags</Label>
-              <div className="space-y-2">
-                {allTags.map((tag: Tag) => (
-                  <label key={tag.id} className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox
-                      checked={selectedTags.includes(tag.id)}
-                      onCheckedChange={() => toggleTag(tag.id)}
-                    />
-                    <Badge
-                      variant="outline"
-                      style={{ borderColor: tag.color, color: tag.color }}
-                    >
-                      {tag.name}
-                    </Badge>
-                  </label>
-                ))}
-              </div>
+        <ScrollArea className="max-h-[70vh] pr-2">
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-name">Course Name *</Label>
+              <Input
+                id="wl-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Advanced TypeScript Patterns"
+                autoFocus
+              />
             </div>
-          )}
-        </div>
+            <WishlistCourseForm value={details} onChange={setDetails} />
+          </div>
+        </ScrollArea>
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
-            Cancel
-          </Button>
+          <Button variant="outline" onClick={handleClose}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={createWishlistCourse.isPending}>
-            {createWishlistCourse.isPending ? 'Adding...' : 'Add to Wishlist'}
+            {createWishlistCourse.isPending ? 'Adding…' : 'Add to Wishlist'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -196,6 +130,8 @@ function AddWishlistDialog({
 
 function WishlistCard({ course }: { course: WishlistCourse }) {
   const isArchived = course.status === 'archived';
+  const costDisplay = formatCost(course);
+  const source = course.expand?.source;
 
   return (
     <Link href={`/wishlist/${course.slug}`}>
@@ -208,21 +144,17 @@ function WishlistCard({ course }: { course: WishlistCourse }) {
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold leading-tight line-clamp-2">{course.name}</h3>
             {isArchived && (
-              <Badge variant="secondary" className="shrink-0 text-xs">
-                Archived
-              </Badge>
+              <Badge variant="secondary" className="shrink-0 text-xs">Archived</Badge>
             )}
           </div>
-          {course.authors && (
-            <p className="text-sm text-muted-foreground">{course.authors}</p>
+          {source && (
+            <p className="text-sm text-muted-foreground">{source.name}</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {course.price != null && (
-              <Badge variant="outline" className="text-xs">
-                ${course.price.toFixed(2)}
-              </Badge>
+            {costDisplay != null && (
+              <Badge variant="outline" className="text-xs">{costDisplay}</Badge>
             )}
-            {course.url && (
+            {course.originalUrl && (
               <ExternalLink className="h-3 w-3 text-muted-foreground" />
             )}
           </div>

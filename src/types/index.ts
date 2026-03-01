@@ -193,20 +193,28 @@ export type WishlistCourseStatus = 'active' | 'archived';
 export interface WishlistCourse extends RecordModel {
   name: string;
   slug: string;
-  authors?: string;
-  url?: string;
-  price?: number;
+  description?: string;
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
   notes?: string;
   tags?: string[];
   status: WishlistCourseStatus;
-  expand?: { tags?: Tag[] };
+  expand?: {
+    tags?: Tag[];
+    source?: Source;
+    currency?: Currency;
+  };
 }
 
 export interface CreateWishlistCourseRequest {
   name: string;
-  authors?: string;
-  url?: string;
-  price?: number;
+  description?: string;
+  source?: string;
+  originalUrl?: string;
+  cost?: number;
+  currency?: string;
   notes?: string;
   tags?: string[];
 }
