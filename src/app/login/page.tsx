@@ -48,7 +48,9 @@ export default function LoginPage() {
       }
       document.cookie = pb.authStore.exportToCookie(cookieOptions as Parameters<typeof pb.authStore.exportToCookie>[0]);
 
-      router.push('/');
+      // Use full navigation instead of soft navigation so the middleware
+      // picks up the newly set auth cookie correctly.
+      window.location.href = '/';
     } catch {
       setError('Invalid email or password.');
     } finally {

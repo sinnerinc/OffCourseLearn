@@ -10,12 +10,19 @@ import {
   CheckCircle2,
   Circle,
   Loader2,
+  MoreVertical,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { VideoPlayer } from '@/components/video-player';
 import { MarkdownEditor } from '@/components/markdown-editor';
 import { BookmarkList } from '@/components/bookmark-list';
@@ -36,8 +43,10 @@ import {
   useCourseModules,
   useCourseProgress,
   useUpdateCourseStatus,
+  useWatchSettings,
 } from '@/lib/hooks';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { logger } from '@/lib/logger';
 import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
 
 interface LessonPageProps {
@@ -76,6 +85,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const addBookmark = useAddBookmark();
   const deleteBookmark = useDeleteBookmark();
   const updateCourseStatus = useUpdateCourseStatus();
+  const { settings, setAutoMarkWatched, setAutoPlayNext } = useWatchSettings();
 
   // Update note content when loaded
   useEffect(() => {
@@ -90,6 +100,13 @@ export default function LessonPage({ params }: LessonPageProps) {
       progressRecordIdRef.current = progress.id;
     }
   }, [progress?.id]);
+
+  // Log lesson started
+  useEffect(() => {
+    if (lesson?.title && course?.title) {
+      logger.info('WATCH', `Lesson started: "${lesson.title}" in course "${course.title}"`);
+    }
+  }, [lesson?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save progress directly via PocketBase (for unload/visibility events)
   const saveProgressDirect = useCallback(() => {
@@ -155,8 +172,8 @@ export default function LessonPage({ params }: LessonPageProps) {
         watchedSeconds: Math.floor(currentTime),
       });
 
-      // Auto-complete at 90%
-      if (!progress?.completed && duration > 0 && currentTime / duration >= 0.9) {
+      // Auto-complete at 90% (only when autoMarkWatched is enabled)
+      if (settings.autoMarkWatched && !progress?.completed && duration > 0 && currentTime / duration >= 0.9) {
         markComplete.mutate(
           { lessonId, completed: true },
           {
@@ -171,12 +188,12 @@ export default function LessonPage({ params }: LessonPageProps) {
         );
       }
     },
-    [lessonId, progress?.completed, updateProgress, markComplete, updateCourseStatus, course?.id, toast]
+    [lessonId, progress?.completed, settings.autoMarkWatched, updateProgress, markComplete, updateCourseStatus, course?.id, toast]
   );
 
   // Handle video ended
   const handleVideoEnded = useCallback(() => {
-    if (!progress?.completed) {
+    if (settings.autoMarkWatched && !progress?.completed) {
       markComplete.mutate(
         { lessonId, completed: true },
         {
@@ -188,24 +205,27 @@ export default function LessonPage({ params }: LessonPageProps) {
     }
 
     // Auto-advance to next lesson
-    if (navigation?.next) {
+    if (settings.autoPlayNext && navigation?.next) {
+      logger.info('WATCH', `Auto-playing next lesson: "${navigation.next.slug}"`);
       setTimeout(() => {
         router.push(`/courses/${courseSlug}/lessons/${navigation.next!.slug}`);
       }, 1500);
     }
-  }, [lessonId, courseSlug, course?.id, progress?.completed, navigation?.next, markComplete, updateCourseStatus, router]);
+  }, [lessonId, courseSlug, course?.id, progress?.completed, settings.autoMarkWatched, settings.autoPlayNext, navigation?.next, markComplete, updateCourseStatus, router]);
 
   // Handle manual complete toggle
   const handleToggleComplete = useCallback(() => {
+    const completing = !progress?.completed;
+    logger.info('WATCH', `Lesson ${completing ? 'completed (manual)' : 'marked as incomplete (manual)'}: "${lesson?.title ?? lessonId}"`);
     markComplete.mutate(
-      { lessonId, completed: !progress?.completed },
+      { lessonId, completed: completing },
       {
         onSuccess: () => {
           updateCourseStatus.mutate(course?.id || '');
         },
       }
     );
-  }, [lessonId, progress?.completed, markComplete, updateCourseStatus, course?.id]);
+  }, [lessonId, lesson?.title, progress?.completed, markComplete, updateCourseStatus, course?.id]);
 
   // Handle note save
   const handleNoteSave = useCallback(() => {
@@ -329,6 +349,7 @@ export default function LessonPage({ params }: LessonPageProps) {
               <VideoPlayer
                 lessonId={lessonId}
                 initialTime={progress?.watchedSeconds || 0}
+                autoPlay={settings.autoPlayNext}
                 seekTo={seekTo}
                 onProgress={handleVideoProgress}
                 onPause={handleVideoPause}
@@ -348,20 +369,44 @@ export default function LessonPage({ params }: LessonPageProps) {
                 )}
               </div>
 
-              <Button
-                variant={progress?.completed ? 'default' : 'outline'}
-                onClick={handleToggleComplete}
-                disabled={markComplete.isPending}
-              >
-                {markComplete.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : progress?.completed ? (
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                ) : (
-                  <Circle className="h-4 w-4 mr-2" />
-                )}
-                {progress?.completed ? 'Completed' : 'Mark Complete'}
-              </Button>
+              <div className="flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuCheckboxItem
+                      checked={settings.autoPlayNext}
+                      onCheckedChange={(checked) => setAutoPlayNext(!!checked)}
+                    >
+                      Auto-play next lesson
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={settings.autoMarkWatched}
+                      onCheckedChange={(checked) => setAutoMarkWatched(!!checked)}
+                    >
+                      Automatically mark as watched
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <Button
+                  variant={progress?.completed ? 'default' : 'outline'}
+                  onClick={handleToggleComplete}
+                  disabled={markComplete.isPending}
+                >
+                  {markComplete.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : progress?.completed ? (
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                  ) : (
+                    <Circle className="h-4 w-4 mr-2" />
+                  )}
+                  {progress?.completed ? 'Completed' : 'Mark Complete'}
+                </Button>
+              </div>
             </div>
 
             {/* Navigation */}

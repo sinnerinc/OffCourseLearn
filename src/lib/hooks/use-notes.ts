@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { logger } from '@/lib/logger';
 import type { Note, Bookmark } from '@/types';
 
 // Query keys
@@ -56,12 +57,16 @@ export function useUpdateNote() {
       });
 
       if (existing.length > 0) {
-        return pb.collection(Collections.NOTES).update<Note>(existing[0].id, { content });
+        const result = await pb.collection(Collections.NOTES).update<Note>(existing[0].id, { content });
+        logger.info('WATCH', `Note updated for lesson: ${lessonId}`);
+        return result;
       } else {
-        return pb.collection(Collections.NOTES).create<Note>({
+        const result = await pb.collection(Collections.NOTES).create<Note>({
           lesson: lessonId,
           content,
         });
+        logger.info('WATCH', `Note created for lesson: ${lessonId}`);
+        return result;
       }
     },
     onSuccess: (_, { lessonId }) => {
@@ -107,7 +112,8 @@ export function useAddBookmark() {
         label,
       });
     },
-    onSuccess: (_, { lessonId }) => {
+    onSuccess: (_, { lessonId, timestamp, label }) => {
+      logger.info('WATCH', `Bookmark added: "${label}" at ${timestamp}s (lesson: ${lessonId})`);
       queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
     },
   });
@@ -129,7 +135,8 @@ export function useDeleteBookmark() {
       await pb.collection(Collections.BOOKMARKS).delete(bookmarkId);
       return lessonId;
     },
-    onSuccess: (lessonId) => {
+    onSuccess: (lessonId, { bookmarkId }) => {
+      logger.info('WATCH', `Bookmark deleted: ${bookmarkId} (lesson: ${lessonId})`);
       queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
     },
   });

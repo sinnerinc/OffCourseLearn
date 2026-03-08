@@ -4,6 +4,7 @@ import path from 'path';
 import { getServerPocketBase, Collections } from '@/lib/pocketbase';
 import { extractFolderName, extractFileName, isVideoFile, sortByNumber } from '@/lib/utils';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
+import { logger } from '@/lib/logger';
 import type { ScanCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
 
 interface ScannedModule {
@@ -193,9 +194,11 @@ export async function POST(request: NextRequest) {
       lessonsCount: totalLessons,
     };
 
+    logger.info('COURSE', `Course added: "${courseTitle}" — ${scannedModules.length} modules, ${totalLessons} lessons (from ${folderPath})`);
+
     return NextResponse.json(response);
   } catch (error) {
-    console.error('Error scanning course:', JSON.stringify(error, null, 2));
+    logger.error('COURSE', `Course scan failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to scan course' },
       { status: 500 }

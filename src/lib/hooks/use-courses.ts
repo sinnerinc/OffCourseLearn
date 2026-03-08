@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { logger } from '@/lib/logger';
 import type { Course, Module, Lesson, Tag, CourseFilters } from '@/types';
 
 // Query keys
@@ -141,6 +142,7 @@ export function useDeleteCourse() {
 
   return useMutation({
     mutationFn: async (courseId: string) => {
+      logger.info('COURSE', `Course deleted: ${courseId}`);
       await pb.collection(Collections.COURSES).delete(courseId);
     },
     onSuccess: () => {
@@ -172,7 +174,8 @@ export function useCreateTag() {
     mutationFn: async (data: { name: string; color: string }) => {
       return pb.collection(Collections.TAGS).create<Tag>(data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      logger.info('SETTINGS', `Tag created: "${variables.name}" (${variables.color})`);
       queryClient.invalidateQueries({ queryKey: tagKeys.list() });
     },
   });
@@ -193,7 +196,9 @@ export function useUpdateTag() {
     }) => {
       return pb.collection(Collections.TAGS).update<Tag>(tagId, data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      const label = variables.data.name ? `"${variables.data.name}"` : variables.tagId;
+      logger.info('SETTINGS', `Tag updated: ${label}`);
       queryClient.invalidateQueries({ queryKey: tagKeys.list() });
       queryClient.invalidateQueries({ queryKey: courseKeys.lists() });
     },
@@ -207,6 +212,7 @@ export function useDeleteTag() {
 
   return useMutation({
     mutationFn: async (tagId: string) => {
+      logger.info('SETTINGS', `Tag deleted: ${tagId}`);
       await pb.collection(Collections.TAGS).delete(tagId);
     },
     onSuccess: () => {

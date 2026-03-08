@@ -6,3 +6,4 @@ export * from './use-wishlist';
 export * from './use-other-courses';
 export * from './use-sources';
 export * from './use-currencies';
+export * from './use-watch-settings';

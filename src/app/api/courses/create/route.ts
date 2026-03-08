@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerPocketBase, Collections } from '@/lib/pocketbase';
 import { extractFolderName } from '@/lib/utils';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
+import { logger } from '@/lib/logger';
 import type { CreateCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
 
 export async function POST(request: NextRequest) {
@@ -75,9 +76,11 @@ export async function POST(request: NextRequest) {
       lessonsCount: totalLessons,
     };
 
+    logger.info('COURSE', `Course added: "${courseTitle}" — ${modules.length} modules, ${totalLessons} lessons (from ${folderPath})`);
+
     return NextResponse.json(response);
   } catch (error) {
-    console.error('Error creating course:', error);
+    logger.error('COURSE', `Course creation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to create course' },
       { status: 500 }

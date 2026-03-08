@@ -3,10 +3,13 @@
 import React from 'react';
 import { useTheme } from 'next-themes';
 import { Monitor, Moon, Sun, Pencil, Trash2, Check, X, Plus } from 'lucide-react';
+import { logger, setClientLogLevel, getLogLevel, type LogLevel } from '@/lib/logger';
 import { CardContent, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useWatchSettings } from '@/lib/hooks';
 import {
   Select,
   SelectContent,
@@ -35,7 +38,7 @@ import {
 import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '@/lib/hooks';
 import type { Source, Currency, Tag } from '@/types';
 
-const ALL_SECTIONS = ['appearance', 'sources', 'tags', 'currencies'];
+const ALL_SECTIONS = ['appearance', 'watching', 'sources', 'tags', 'currencies', 'developer'];
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -75,7 +78,7 @@ export default function SettingsPage() {
                   <Label htmlFor="theme">Theme</Label>
                   <p className="text-sm text-muted-foreground">Select your preferred colour scheme</p>
                 </div>
-                <Select value={theme} onValueChange={setTheme}>
+                <Select value={theme} onValueChange={(value) => { setTheme(value); logger.info('SETTINGS', `Theme changed to: ${value}`); }}>
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select theme" />
                   </SelectTrigger>
@@ -101,6 +104,21 @@ export default function SettingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Watching course */}
+        <AccordionItem value="watching" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Watching course</p>
+              <CardDescription>Configure playback behaviour when watching lessons</CardDescription>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <WatchingSection />
             </CardContent>
           </AccordionContent>
         </AccordionItem>
@@ -149,6 +167,21 @@ export default function SettingsPage() {
             </CardContent>
           </AccordionContent>
         </AccordionItem>
+
+        {/* Developer */}
+        <AccordionItem value="developer" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Developer</p>
+              <CardDescription>Logging and diagnostic options</CardDescription>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <DeveloperSection />
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
       </Accordion>
 
       {/* PocketBase Connection */}
@@ -160,6 +193,42 @@ export default function SettingsPage() {
         <CardContent className="pt-0 pb-4">
           <PocketBaseStatus />
         </CardContent>
+      </div>
+    </div>
+  );
+}
+
+// ─── Watching Section ───────────────────────────────────────────────────────────
+
+function WatchingSection() {
+  const { settings, setAutoMarkWatched, setAutoPlayNext } = useWatchSettings();
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id="autoMarkWatched"
+          checked={settings.autoMarkWatched}
+          onCheckedChange={(checked) => setAutoMarkWatched(!!checked)}
+          className="mt-0.5"
+        />
+        <div>
+          <Label htmlFor="autoMarkWatched" className="cursor-pointer">Automatically mark as watched</Label>
+          <p className="text-sm text-muted-foreground">Mark a lesson as complete when you watch it to the end</p>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id="autoPlayNext"
+          checked={settings.autoPlayNext}
+          onCheckedChange={(checked) => setAutoPlayNext(!!checked)}
+          className="mt-0.5"
+        />
+        <div>
+          <Label htmlFor="autoPlayNext" className="cursor-pointer">Auto-play next lesson</Label>
+          <p className="text-sm text-muted-foreground">Automatically advance to the next lesson when the current one ends</p>
+        </div>
       </div>
     </div>
   );
@@ -518,6 +587,53 @@ function CurrenciesSection() {
           Add Currency
         </Button>
       )}
+    </div>
+  );
+}
+
+// ─── Developer Section ──────────────────────────────────────────────────────────
+
+const LOG_LEVEL_OPTIONS: { value: LogLevel; label: string; description: string }[] = [
+  { value: 'debug', label: 'Debug', description: 'Verbose — includes progress saves and all internal events' },
+  { value: 'info',  label: 'Info',  description: 'Standard — course events, lesson completions, settings changes' },
+  { value: 'warn',  label: 'Warn',  description: 'Warnings and errors only' },
+  { value: 'error', label: 'Error', description: 'Errors only' },
+];
+
+function DeveloperSection() {
+  const [level, setLevel] = React.useState<LogLevel>(() => getLogLevel());
+
+  const handleChange = (value: LogLevel) => {
+    setLevel(value);
+    setClientLogLevel(value);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="space-y-0.5">
+          <Label htmlFor="logLevel">Log level</Label>
+          <p className="text-sm text-muted-foreground">
+            Controls verbosity of browser console output. Server-side log level is set via the{' '}
+            <code className="text-xs bg-muted px-1 py-0.5 rounded">LOG_LEVEL</code> environment variable.
+          </p>
+        </div>
+        <Select value={level} onValueChange={(v) => handleChange(v as LogLevel)}>
+          <SelectTrigger className="w-[140px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LOG_LEVEL_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {LOG_LEVEL_OPTIONS.find((o) => o.value === level)?.description}
+      </p>
     </div>
   );
 }

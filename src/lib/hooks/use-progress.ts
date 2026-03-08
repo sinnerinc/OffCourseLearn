@@ -3,8 +3,26 @@
 import { useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { logger } from '@/lib/logger';
 import type { Progress, Lesson } from '@/types';
 import { courseKeys } from './use-courses';
+import PocketBase from 'pocketbase';
+
+const PROGRESS_FILTER_CHUNK_SIZE = 20;
+
+async function getProgressForLessons(pb: PocketBase, lessonIds: string[]): Promise<Progress[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < lessonIds.length; i += PROGRESS_FILTER_CHUNK_SIZE) {
+    chunks.push(lessonIds.slice(i, i + PROGRESS_FILTER_CHUNK_SIZE));
+  }
+  const results = await Promise.all(
+    chunks.map((chunk) => {
+      const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
+      return pb.collection(Collections.PROGRESS).getFullList<Progress>({ filter });
+    })
+  );
+  return results.flat();
+}
 
 // Query keys
 export const progressKeys = {
@@ -61,13 +79,9 @@ export function useCourseProgress(courseId: string) {
         return { progress: [], totalLessons: 0, completedLessons: 0 };
       }
 
-      // Get progress for all lessons
+      // Get progress for all lessons (batched to avoid filter length limits)
       const lessonIds = lessons.map((l) => l.id);
-      const progressFilter = lessonIds.map((id) => `lesson = "${id}"`).join(' || ');
-
-      const progress = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
-        filter: progressFilter,
-      });
+      const progress = await getProgressForLessons(pb, lessonIds);
 
       const completedLessons = progress.filter((p) => p.completed).length;
 
@@ -140,7 +154,10 @@ export function useUpdateProgress() {
         return created;
       }
     },
-    onSuccess: (_, { lessonId }) => {
+    onSuccess: (_, { lessonId, watchedSeconds }) => {
+      if (watchedSeconds !== undefined) {
+        logger.debug('WATCH', `Progress saved: ${watchedSeconds}s (lesson: ${lessonId})`);
+      }
       queryClient.invalidateQueries({ queryKey: progressKeys.lesson(lessonId) });
       queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
@@ -180,7 +197,8 @@ export function useMarkLessonComplete() {
         });
       }
     },
-    onSuccess: (_, { lessonId }) => {
+    onSuccess: (_, { lessonId, completed }) => {
+      logger.info('WATCH', `Lesson ${completed ? 'completed' : 'marked as incomplete'}: ${lessonId}`);
       queryClient.invalidateQueries({ queryKey: progressKeys.lesson(lessonId) });
       queryClient.invalidateQueries({ queryKey: progressKeys.all });
       queryClient.invalidateQueries({ queryKey: courseKeys.all });
@@ -212,11 +230,7 @@ export function useUpdateCourseStatus() {
       if (lessons.length === 0) return;
 
       const lessonIds = lessons.map((l) => l.id);
-      const progressFilter = lessonIds.map((id) => `lesson = "${id}"`).join(' || ');
-
-      const progress = await pb.collection(Collections.PROGRESS).getFullList<Progress>({
-        filter: progressFilter,
-      });
+      const progress = await getProgressForLessons(pb, lessonIds);
 
       const completedCount = progress.filter((p) => p.completed).length;
       const totalCount = lessons.length;
@@ -231,6 +245,12 @@ export function useUpdateCourseStatus() {
       }
 
       await pb.collection(Collections.COURSES).update(courseId, { status });
+
+      if (status === 'completed') {
+        logger.info('WATCH', `Course completed: ${courseId} (${completedCount}/${totalCount} lessons)`);
+      } else {
+        logger.debug('WATCH', `Course status updated: ${status} (${completedCount}/${totalCount} lessons, course: ${courseId})`);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: courseKeys.all });

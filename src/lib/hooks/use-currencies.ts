@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { logger } from '@/lib/logger';
 import type { Currency } from '@/types';
 
 export const currencyKeys = {
@@ -30,7 +31,8 @@ export function useCreateCurrency() {
     mutationFn: async (data: { code: string; symbol?: string; name?: string }) => {
       return pb.collection(Collections.CURRENCIES).create<Currency>(data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      logger.info('SETTINGS', `Currency created: ${variables.code}${variables.name ? ` (${variables.name})` : ''}`);
       queryClient.invalidateQueries({ queryKey: currencyKeys.list() });
     },
   });
@@ -44,7 +46,9 @@ export function useUpdateCurrency() {
     mutationFn: async ({ currencyId, data }: { currencyId: string; data: Partial<Currency> }) => {
       return pb.collection(Collections.CURRENCIES).update<Currency>(currencyId, data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      const label = variables.data.code ?? variables.currencyId;
+      logger.info('SETTINGS', `Currency updated: ${label}`);
       queryClient.invalidateQueries({ queryKey: currencyKeys.list() });
     },
   });
@@ -56,6 +60,7 @@ export function useDeleteCurrency() {
 
   return useMutation({
     mutationFn: async (currencyId: string) => {
+      logger.info('SETTINGS', `Currency deleted: ${currencyId}`);
       await pb.collection(Collections.CURRENCIES).delete(currencyId);
     },
     onSuccess: () => {

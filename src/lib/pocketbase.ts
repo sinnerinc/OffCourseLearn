@@ -1,4 +1,5 @@
 import PocketBase from 'pocketbase';
+import { logger } from '@/lib/logger';
 
 // Cache for runtime config URL
 let cachedPocketBaseUrl: string | null = null;
@@ -60,6 +61,14 @@ export function getPocketBase(): PocketBase {
   // Initialize client with runtime URL
   const url = getPocketBaseUrl();
   clientInstance = new PocketBase(url);
+  logger.info('APP', `PocketBase client initialized at ${url}`);
+
+  // Check connection asynchronously and log result
+  clientInstance.health.check().then(() => {
+    logger.info('APP', 'PocketBase connection successful');
+  }).catch(() => {
+    logger.warn('APP', `PocketBase connection failed — make sure PocketBase is running at ${url}`);
+  });
 
   // Load auth from localStorage if available
   clientInstance.authStore.loadFromCookie(document.cookie);

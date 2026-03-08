@@ -29,6 +29,7 @@ export interface VideoPlayerHandle {
 interface VideoPlayerProps {
   lessonId: string;
   initialTime?: number;
+  autoPlay?: boolean;
   seekTo?: number | null;
   onTimeUpdate?: (currentTime: number) => void;
   onEnded?: () => void;
@@ -43,6 +44,7 @@ const SKIP_SECONDS = 10;
 export function VideoPlayer({
   lessonId,
   initialTime = 0,
+  autoPlay = false,
   seekTo,
   onTimeUpdate,
   onEnded,
@@ -97,7 +99,10 @@ export function VideoPlayer({
     if (initialTime > 0 && initialTime < video.duration) {
       video.currentTime = initialTime;
     }
-  }, [initialTime]);
+    if (autoPlay) {
+      video.play().catch(() => {});
+    }
+  }, [initialTime, autoPlay]);
 
   // Play/Pause toggle
   const togglePlay = useCallback(() => {
