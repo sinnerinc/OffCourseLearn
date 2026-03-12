@@ -1,9 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import path from 'path';
 import { getServerPocketBase, Collections } from '@/lib/pocketbase';
 import { extractFolderName } from '@/lib/utils';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import { logger } from '@/lib/logger';
 import type { CreateCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
+
+const execFileAsync = promisify(execFile);
+
+async function getVideoDuration(filePath: string): Promise<number> {
+  try {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ]);
+    const duration = parseFloat(stdout.trim());
+    return isFinite(duration) ? Math.round(duration) : 0;
+  } catch (err: unknown) {
+    const stdout = (err as { stdout?: string })?.stdout;
+    if (stdout?.trim()) {
+      const duration = parseFloat(stdout.trim());
+      if (isFinite(duration)) return Math.round(duration);
+    }
+    logger.warn('COURSE', `ffprobe failed for "${path.basename(filePath)}": ${err instanceof Error ? err.message : String(err)}`);
+    return 0;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -64,6 +90,7 @@ export async function POST(request: NextRequest) {
           slug: lessonSlug,
           filePath: lesson.filePath,
           sortOrder: j + 1,
+          duration: await getVideoDuration(lesson.filePath),
           module: createdModule.id,
         });
         totalLessons++;

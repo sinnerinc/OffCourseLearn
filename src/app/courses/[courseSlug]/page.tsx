@@ -244,7 +244,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
             <Link href={`/courses/${courseSlug}/lessons/${startLesson.slug}`}>
               <Button>
                 <Play className="h-4 w-4 mr-2" />
-                {progressData && progressData.completedLessons > 0
+                {course.status !== 'not_started'
                   ? 'Continue'
                   : 'Start Course'}
               </Button>

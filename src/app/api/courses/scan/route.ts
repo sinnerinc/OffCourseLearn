@@ -1,11 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { getServerPocketBase, Collections } from '@/lib/pocketbase';
 import { extractFolderName, extractFileName, isVideoFile, sortByNumber } from '@/lib/utils';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import { logger } from '@/lib/logger';
 import type { ScanCourseRequest, ScanCourseResponse, Course, Module, Lesson } from '@/types';
+
+const execFileAsync = promisify(execFile);
+
+async function getVideoDuration(filePath: string): Promise<number> {
+  try {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ]);
+    const duration = parseFloat(stdout.trim());
+    return isFinite(duration) ? Math.round(duration) : 0;
+  } catch (err: unknown) {
+    const stdout = (err as { stdout?: string })?.stdout;
+    if (stdout?.trim()) {
+      const duration = parseFloat(stdout.trim());
+      if (isFinite(duration)) return Math.round(duration);
+    }
+    logger.warn('SCAN', `ffprobe failed for "${path.basename(filePath)}": ${err instanceof Error ? err.message : String(err)}`);
+    return 0;
+  }
+}
 
 interface ScannedModule {
   title: string;
@@ -18,6 +43,7 @@ interface ScannedLesson {
   title: string;
   filePath: string;
   sortOrder: number;
+  duration: number;
 }
 
 async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
@@ -40,10 +66,14 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
         title: 'Main',
         folderPath: dirPath,
         sortOrder: 1,
-        lessons: files.map((file, index) => ({
-          title: extractFileName(file.name),
-          filePath: path.join(dirPath, file.name),
-          sortOrder: index + 1,
+        lessons: await Promise.all(files.map(async (file, index) => {
+          const filePath = path.join(dirPath, file.name);
+          return {
+            title: extractFileName(file.name),
+            filePath,
+            sortOrder: index + 1,
+            duration: await getVideoDuration(filePath),
+          };
         })),
       });
     }
@@ -63,10 +93,14 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
           title: extractFolderName(folder.name),
           folderPath,
           sortOrder: i + 1,
-          lessons: videoFiles.map((file, index) => ({
-            title: extractFileName(file.name),
-            filePath: path.join(folderPath, file.name),
-            sortOrder: index + 1,
+          lessons: await Promise.all(videoFiles.map(async (file, index) => {
+            const filePath = path.join(folderPath, file.name);
+            return {
+              title: extractFileName(file.name),
+              filePath,
+              sortOrder: index + 1,
+              duration: await getVideoDuration(filePath),
+            };
           })),
         });
       }
@@ -90,10 +124,14 @@ async function scanDirectory(dirPath: string): Promise<ScannedModule[]> {
             title: `${extractFolderName(folder.name)} - ${extractFolderName(subFolder.name)}`,
             folderPath: subFolderPath,
             sortOrder: modules.length + 1,
-            lessons: subVideoFiles.map((file, index) => ({
-              title: extractFileName(file.name),
-              filePath: path.join(subFolderPath, file.name),
-              sortOrder: index + 1,
+            lessons: await Promise.all(subVideoFiles.map(async (file, index) => {
+              const filePath = path.join(subFolderPath, file.name);
+              return {
+                title: extractFileName(file.name),
+                filePath,
+                sortOrder: index + 1,
+                duration: await getVideoDuration(filePath),
+              };
             })),
           });
         }
@@ -182,6 +220,7 @@ export async function POST(request: NextRequest) {
           slug: lessonSlug,
           filePath: scannedLesson.filePath,
           sortOrder: scannedLesson.sortOrder,
+          duration: scannedLesson.duration,
           module: createdModule.id,
         });
         totalLessons++;

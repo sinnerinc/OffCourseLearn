@@ -21,12 +21,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { VideoPlayer } from '@/components/video-player';
 import { MarkdownEditor } from '@/components/markdown-editor';
 import { BookmarkList } from '@/components/bookmark-list';
 import { LessonList } from '@/components/lesson-list';
+import { LessonDetailsDialog } from '@/components/lesson-details-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import {
   useCourse,
@@ -42,6 +45,7 @@ import {
   useDeleteBookmark,
   useCourseModules,
   useCourseProgress,
+  useUpdateCourse,
   useUpdateCourseStatus,
   useWatchSettings,
 } from '@/lib/hooks';
@@ -62,6 +66,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const progressRecordIdRef = useRef<string | null>(null);
 
   const [noteContent, setNoteContent] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const { data: course } = useCourse(courseSlug);
   const { data: lesson, isLoading: lessonLoading } = useLesson(lessonSlug, course?.id || '');
@@ -79,6 +84,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const { data: modules } = useCourseModules(course?.id || '');
   const { data: courseProgress } = useCourseProgress(course?.id || '');
 
+  const updateCourse = useUpdateCourse();
   const updateProgress = useUpdateProgress();
   const markComplete = useMarkLessonComplete();
   const updateNote = useUpdateNote();
@@ -107,6 +113,13 @@ export default function LessonPage({ params }: LessonPageProps) {
       logger.info('WATCH', `Lesson started: "${lesson.title}" in course "${course.title}"`);
     }
   }, [lesson?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mark course as in_progress when a lesson is opened for the first time
+  useEffect(() => {
+    if (course?.id && course.status === 'not_started') {
+      updateCourse.mutate({ courseId: course.id, data: { status: 'in_progress' } });
+    }
+  }, [course?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save progress directly via PocketBase (for unload/visibility events)
   const saveProgressDirect = useCallback(() => {
@@ -389,6 +402,10 @@ export default function LessonPage({ params }: LessonPageProps) {
                     >
                       Automatically mark as watched
                     </DropdownMenuCheckboxItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                      Lesson details
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
@@ -499,6 +516,12 @@ export default function LessonPage({ params }: LessonPageProps) {
           </div>
         </div>
       </div>
+
+      <LessonDetailsDialog
+        lessonId={lessonId}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+      />
     </div>
   );
 }
