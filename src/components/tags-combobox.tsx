@@ -21,6 +21,11 @@ interface TagsComboboxProps {
 }
 
 export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
+  const safeValue: string[] = Array.isArray(value)
+    ? value
+    : typeof value === 'string' && value
+      ? [value]
+      : [];
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const { data: allTags = [] } = useTags();
@@ -35,7 +40,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
   );
 
   const toggle = (id: string) => {
-    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+    onChange(safeValue.includes(id) ? safeValue.filter((v) => v !== id) : [...safeValue, id]);
   };
 
   const handleCreate = async () => {
@@ -44,14 +49,14 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
     const color = TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)];
     try {
       const tag = await createTag.mutateAsync({ name, color });
-      onChange([...value, tag.id]);
+      onChange([...safeValue, tag.id]);
       setInput('');
     } catch {
       // ignore
     }
   };
 
-  const selectedTags = allTags.filter((t: Tag) => value.includes(t.id));
+  const selectedTags = allTags.filter((t: Tag) => safeValue.includes(t.id));
 
   return (
     <div className="space-y-2">
@@ -87,7 +92,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
             className="w-full justify-start text-muted-foreground font-normal"
           >
             <Plus className="h-3.5 w-3.5 mr-1.5" />
-            {value.length === 0 ? 'Add tags…' : 'Add more tags…'}
+            {safeValue.length === 0 ? 'Add tags…' : 'Add more tags…'}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-64 p-2" align="start">
@@ -105,7 +110,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
                 type="button"
                 className={cn(
                   'w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-sm hover:bg-muted text-left',
-                  value.includes(tag.id) && 'bg-muted/50'
+                  safeValue.includes(tag.id) && 'bg-muted/50'
                 )}
                 onClick={() => toggle(tag.id)}
               >
@@ -114,7 +119,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
                   style={{ backgroundColor: tag.color }}
                 />
                 <span className="flex-1 truncate">{tag.name}</span>
-                {value.includes(tag.id) && (
+                {safeValue.includes(tag.id) && (
                   <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                 )}
               </button>

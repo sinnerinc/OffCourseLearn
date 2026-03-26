@@ -79,7 +79,7 @@ export default function WishlistDetailPage({ params }: WishlistDetailPageProps) 
       currency: course.currency ?? null,
       isFree: course.cost === 0,
       notes: course.notes ?? '',
-      tags: course.tags ?? [],
+      tags: Array.isArray(course.tags) ? course.tags : (typeof course.tags === 'string' && course.tags ? [course.tags] : []),
     });
     setShowEditDialog(true);
   };

@@ -90,7 +90,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
       currency: course.currency ?? null,
       isFree: course.cost === 0,
       availableTill: course.availableTill ? course.availableTill.slice(0, 10) : '',
-      tags: course.tags ?? [],
+      tags: Array.isArray(course.tags) ? course.tags : (typeof course.tags === 'string' && course.tags ? [course.tags] : []),
     });
     setShowEditDialog(true);
   };

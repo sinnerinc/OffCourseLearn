@@ -38,7 +38,7 @@ echo "Bumping $BUMP_TYPE version..."
 npm version "$BUMP_TYPE" --no-git-tag-version
 
 # Get new version
-NEW_VERSION=$(node -p "require('./package.json').version")
+NEW_VERSION=build-$(node -p "require('./package.json').version")
 echo "New version: $NEW_VERSION"
 
 # Stage package.json changes

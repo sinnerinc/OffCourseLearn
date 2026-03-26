@@ -91,7 +91,7 @@ export default function OtherCourseDetailPage({ params }: OtherCourseDetailPageP
       currency: course.currency ?? null,
       isFree: course.cost === 0,
       notes: course.notes ?? '',
-      tags: course.tags ?? [],
+      tags: Array.isArray(course.tags) ? course.tags : (typeof course.tags === 'string' && course.tags ? [course.tags] : []),
       availableTill: course.availableTill ? course.availableTill.slice(0, 10) : '',
     });
     setShowEditDialog(true);
