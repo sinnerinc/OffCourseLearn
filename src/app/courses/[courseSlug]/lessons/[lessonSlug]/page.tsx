@@ -31,6 +31,7 @@ import { BookmarkList } from '@/components/bookmark-list';
 import { LessonList } from '@/components/lesson-list';
 import { LessonDetailsDialog } from '@/components/lesson-details-dialog';
 import { useToast } from '@/components/ui/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 import {
   useCourse,
   useLesson,
@@ -64,6 +65,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const videoTimeRef = useRef(0);
   const videoDurationRef = useRef(0);
   const progressRecordIdRef = useRef<string | null>(null);
+  const hasPromptedStartRef = useRef(false);
 
   const [noteContent, setNoteContent] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -114,12 +116,26 @@ export default function LessonPage({ params }: LessonPageProps) {
     }
   }, [lesson?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Mark course as in_progress when a lesson is opened for the first time
+  // Reset the prompt guard when navigating to a different lesson
   useEffect(() => {
-    if (course?.id && course.status === 'not_started') {
-      updateCourse.mutate({ courseId: course.id, data: { status: 'in_progress' } });
-    }
-  }, [course?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    hasPromptedStartRef.current = false;
+  }, [lessonId]);
+
+  const handleVideoPlay = useCallback(() => {
+    if (!course || course.status !== 'not_started' || hasPromptedStartRef.current) return;
+    hasPromptedStartRef.current = true;
+    toast({
+      description: 'Would you like to mark this course as in progress?',
+      action: (
+        <ToastAction
+          altText="Start the course"
+          onClick={() => updateCourse.mutate({ courseId: course.id, data: { status: 'in_progress' } })}
+        >
+          Start the course
+        </ToastAction>
+      ),
+    });
+  }, [course, toast, updateCourse]);
 
   // Save progress directly via PocketBase (for unload/visibility events)
   const saveProgressDirect = useCallback(() => {
@@ -364,6 +380,7 @@ export default function LessonPage({ params }: LessonPageProps) {
                 initialTime={progress?.watchedSeconds || 0}
                 autoPlay={settings.autoPlayNext}
                 seekTo={seekTo}
+                onPlay={handleVideoPlay}
                 onProgress={handleVideoProgress}
                 onPause={handleVideoPause}
                 onEnded={handleVideoEnded}

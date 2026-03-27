@@ -31,6 +31,7 @@ interface VideoPlayerProps {
   initialTime?: number;
   autoPlay?: boolean;
   seekTo?: number | null;
+  onPlay?: () => void;
   onTimeUpdate?: (currentTime: number) => void;
   onEnded?: () => void;
   onPause?: (currentTime: number, duration: number) => void;
@@ -46,6 +47,7 @@ export function VideoPlayer({
   initialTime = 0,
   autoPlay = false,
   seekTo,
+  onPlay,
   onTimeUpdate,
   onEnded,
   onPause,
@@ -290,7 +292,7 @@ export function VideoPlayer({
         src={videoSrc}
         className="h-full w-full object-contain"
         onClick={togglePlay}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => { setIsPlaying(true); onPlay?.(); }}
         onPause={() => {
           setIsPlaying(false);
           if (videoRef.current && duration > 0) {
