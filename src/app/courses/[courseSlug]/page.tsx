@@ -42,6 +42,7 @@ import {
   useCourseProgress,
   useDeleteCourse,
   useUpdateCourse,
+  useResetCourseProgress,
 } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -70,6 +71,8 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [showEditDialog, setShowEditDialog] = React.useState(false);
+  const [showProgressDialog, setShowProgressDialog] = React.useState(false);
+  const [showResetConfirm, setShowResetConfirm] = React.useState(false);
   const [editTitle, setEditTitle] = React.useState('');
   const [editDetails, setEditDetails] = React.useState<CourseDetailsFormValue>(emptyCourseDetailsForm());
 
@@ -78,6 +81,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const { data: progressData } = useCourseProgress(course?.id || '');
   const deleteCourse = useDeleteCourse();
   const updateCourse = useUpdateCourse();
+  const resetCourseProgress = useResetCourseProgress();
 
   const handleOpenEdit = () => {
     if (!course) return;
@@ -147,6 +151,40 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         description: 'Failed to delete course.',
         variant: 'destructive',
       });
+    }
+  };
+
+  const handleStopCourse = async () => {
+    if (!course) return;
+    try {
+      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      toast({ title: 'Course stopped', description: 'Course status reset to Not Started.' });
+      setShowProgressDialog(false);
+    } catch {
+      toast({ title: 'Error', description: 'Failed to update course status.', variant: 'destructive' });
+    }
+  };
+
+  const handleRestartCourse = async () => {
+    if (!course) return;
+    try {
+      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      toast({ title: 'Course restarted', description: 'Course status reset to Not Started.' });
+      setShowProgressDialog(false);
+    } catch {
+      toast({ title: 'Error', description: 'Failed to update course status.', variant: 'destructive' });
+    }
+  };
+
+  const handleResetProgress = async () => {
+    if (!course) return;
+    try {
+      await resetCourseProgress.mutateAsync(course.id);
+      toast({ title: 'Progress reset', description: 'All course progress has been cleared.' });
+      setShowResetConfirm(false);
+      setShowProgressDialog(false);
+    } catch {
+      toast({ title: 'Error', description: 'Failed to reset course progress.', variant: 'destructive' });
     }
   };
 
@@ -260,7 +298,11 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleOpenEdit}>
                 <Edit className="h-4 w-4 mr-2" />
-                Edit Course
+                Edit course details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowProgressDialog(true)}>
+                <Play className="h-4 w-4 mr-2" />
+                Edit course progress
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -359,6 +401,88 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               disabled={updateCourse.isPending}
             >
               {updateCourse.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Course Progress Dialog */}
+      <Dialog
+        open={showProgressDialog}
+        onOpenChange={(open) => {
+          setShowProgressDialog(open);
+          if (!open) setShowResetConfirm(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Course Progress</DialogTitle>
+            <DialogDescription>
+              Manage course progress and status.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {course?.status === 'in_progress' && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">The course is currently in progress. You can stop it without losing your progress and notes (it will just be marked as <i>not started</i>)</p>
+                <Button
+                  variant="outline"
+                  onClick={handleStopCourse}
+                  disabled={updateCourse.isPending}
+                >
+                  {updateCourse.isPending ? 'Stopping...' : 'Stop the course'}
+                </Button>
+              </div>
+            )}
+            {course?.status === 'completed' && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">The course is completed.</p>
+                <Button
+                  variant="outline"
+                  onClick={handleRestartCourse}
+                  disabled={updateCourse.isPending}
+                >
+                  {updateCourse.isPending ? 'Restarting...' : 'Restart the course'}
+                </Button>
+              </div>
+            )}
+            <div className="border-t pt-4 space-y-3">
+              <p className="text-sm text-muted-foreground">
+                This action will clear all lessons progress and watched status. It will not delete notes and bookmarks.
+              </p>
+              {!showResetConfirm ? (
+                <Button variant="destructive" onClick={() => setShowResetConfirm(true)}>
+                  Reset course progress
+                </Button>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Are you sure you want to reset course progress?</p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setShowResetConfirm(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleResetProgress}
+                      disabled={resetCourseProgress.isPending}
+                    >
+                      {resetCourseProgress.isPending ? 'Resetting...' : 'Yes, reset progress'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowProgressDialog(false);
+                setShowResetConfirm(false);
+              }}
+            >
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

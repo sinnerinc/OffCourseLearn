@@ -206,6 +206,42 @@ export function useMarkLessonComplete() {
   });
 }
 
+// Reset all progress for a course (deletes all progress records, resets status to not_started)
+export function useResetCourseProgress() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (courseId: string) => {
+      const modules = await pb.collection(Collections.MODULES).getFullList({
+        filter: `course = "${courseId}"`,
+      });
+      if (modules.length === 0) {
+        await pb.collection(Collections.COURSES).update(courseId, { status: 'not_started' });
+        return;
+      }
+
+      const moduleIds = modules.map((m) => m.id);
+      const lessonFilter = moduleIds.map((id) => `module = "${id}"`).join(' || ');
+      const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
+        filter: lessonFilter,
+      });
+
+      if (lessons.length > 0) {
+        const lessonIds = lessons.map((l) => l.id);
+        const progress = await getProgressForLessons(pb, lessonIds);
+        await Promise.all(progress.map((p) => pb.collection(Collections.PROGRESS).delete(p.id)));
+      }
+
+      await pb.collection(Collections.COURSES).update(courseId, { status: 'not_started' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+      queryClient.invalidateQueries({ queryKey: courseKeys.all });
+    },
+  });
+}
+
 // Auto-update course status based on progress
 export function useUpdateCourseStatus() {
   const pb = getPocketBase();
