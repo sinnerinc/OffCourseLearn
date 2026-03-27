@@ -21,11 +21,10 @@ export function useOtherCourses(includeArchived = false) {
     queryFn: async () => {
       const options: any = {
         expand: 'tags,source,currency',
+        filter: includeArchived
+          ? 'category = "other"'
+          : 'category = "other" && status = "active"',
       };
-
-      if (!includeArchived) {
-        options.filter = 'status = "active"';
-      }
 
       return pb.collection(Collections.OTHER_COURSES).getFullList<OtherCourse>(options);
     },
@@ -39,7 +38,7 @@ export function useOtherCourse(slug: string) {
     queryKey: otherCoursesKeys.detail(slug),
     queryFn: async () => {
       return pb.collection(Collections.OTHER_COURSES).getFirstListItem<OtherCourse>(
-        `slug = "${slug}"`,
+        `slug = "${slug}" && category = "other"`,
         { expand: 'tags,source,currency' }
       );
     },
@@ -53,13 +52,17 @@ export function useCreateOtherCourse() {
 
   return useMutation({
     mutationFn: async (data: CreateOtherCourseRequest) => {
-      const existing = await pb.collection(Collections.OTHER_COURSES).getFullList<OtherCourse>({ fields: 'slug' });
+      const existing = await pb.collection(Collections.OTHER_COURSES).getFullList<OtherCourse>({
+        filter: 'category = "other"',
+        fields: 'slug',
+      });
       const existingSlugs = new Set(existing.map((c) => c.slug).filter(Boolean));
       const slug = ensureUniqueSlug(generateSlug(data.name), existingSlugs);
       return pb.collection(Collections.OTHER_COURSES).create<OtherCourse>({
         ...data,
         slug,
         status: 'active',
+        category: 'other',
       });
     },
     onSuccess: () => {

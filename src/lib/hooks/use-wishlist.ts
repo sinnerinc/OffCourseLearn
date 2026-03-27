@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import type { WishlistCourse, CreateWishlistCourseRequest } from '@/types';
+import { otherCoursesKeys } from './use-other-courses';
 
 export const wishlistKeys = {
   all: ['wishlist'] as const,
@@ -21,13 +22,12 @@ export function useWishlistCourses(includeArchived = false) {
     queryFn: async () => {
       const options: any = {
         expand: 'tags,source,currency',
+        filter: includeArchived
+          ? 'category = "wishlist"'
+          : 'category = "wishlist" && status = "active"',
       };
 
-      if (!includeArchived) {
-        options.filter = 'status = "active"';
-      }
-
-      return pb.collection(Collections.WISHLIST_COURSES).getFullList<WishlistCourse>(options);
+      return pb.collection(Collections.OTHER_COURSES).getFullList<WishlistCourse>(options);
     },
   });
 }
@@ -38,8 +38,8 @@ export function useWishlistCourse(slug: string) {
   return useQuery({
     queryKey: wishlistKeys.detail(slug),
     queryFn: async () => {
-      return pb.collection(Collections.WISHLIST_COURSES).getFirstListItem<WishlistCourse>(
-        `slug = "${slug}"`,
+      return pb.collection(Collections.OTHER_COURSES).getFirstListItem<WishlistCourse>(
+        `slug = "${slug}" && category = "wishlist"`,
         { expand: 'tags,source,currency' }
       );
     },
@@ -53,13 +53,17 @@ export function useCreateWishlistCourse() {
 
   return useMutation({
     mutationFn: async (data: CreateWishlistCourseRequest) => {
-      const existing = await pb.collection(Collections.WISHLIST_COURSES).getFullList<WishlistCourse>({ fields: 'slug' });
+      const existing = await pb.collection(Collections.OTHER_COURSES).getFullList<WishlistCourse>({
+        filter: 'category = "wishlist"',
+        fields: 'slug',
+      });
       const existingSlugs = new Set(existing.map((c) => c.slug).filter(Boolean));
       const slug = ensureUniqueSlug(generateSlug(data.name), existingSlugs);
-      return pb.collection(Collections.WISHLIST_COURSES).create<WishlistCourse>({
+      return pb.collection(Collections.OTHER_COURSES).create<WishlistCourse>({
         ...data,
         slug,
         status: 'active',
+        category: 'wishlist',
       });
     },
     onSuccess: () => {
@@ -74,7 +78,7 @@ export function useUpdateWishlistCourse() {
 
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<WishlistCourse> }) => {
-      return pb.collection(Collections.WISHLIST_COURSES).update<WishlistCourse>(id, data);
+      return pb.collection(Collections.OTHER_COURSES).update<WishlistCourse>(id, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: wishlistKeys.lists() });
@@ -89,10 +93,26 @@ export function useDeleteWishlistCourse() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      await pb.collection(Collections.WISHLIST_COURSES).delete(id);
+      await pb.collection(Collections.OTHER_COURSES).delete(id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: wishlistKeys.lists() });
+    },
+  });
+}
+
+export function usePromoteToOtherCourse() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      return pb.collection(Collections.OTHER_COURSES).update<WishlistCourse>(id, { category: 'other' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: wishlistKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: wishlistKeys.details() });
+      queryClient.invalidateQueries({ queryKey: otherCoursesKeys.lists() });
     },
   });
 }

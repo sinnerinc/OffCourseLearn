@@ -188,38 +188,8 @@ export interface CreateCourseRequest {
   availableTill?: string;
 }
 
-export type WishlistCourseStatus = 'active' | 'archived';
-
-export interface WishlistCourse extends RecordModel {
-  name: string;
-  slug: string;
-  description?: string;
-  source?: string;
-  originalUrl?: string;
-  cost?: number;
-  currency?: string;
-  notes?: string;
-  tags?: string[];
-  status: WishlistCourseStatus;
-  expand?: {
-    tags?: Tag[];
-    source?: Source;
-    currency?: Currency;
-  };
-}
-
-export interface CreateWishlistCourseRequest {
-  name: string;
-  description?: string;
-  source?: string;
-  originalUrl?: string;
-  cost?: number;
-  currency?: string;
-  notes?: string;
-  tags?: string[];
-}
-
 export type OtherCourseStatus = 'active' | 'archived';
+export type OtherCourseCategory = 'wishlist' | 'other';
 
 export interface OtherCourse extends RecordModel {
   name: string;
@@ -233,6 +203,7 @@ export interface OtherCourse extends RecordModel {
   tags?: string[];
   availableTill?: string;
   status: OtherCourseStatus;
+  category: OtherCourseCategory;
   expand?: {
     tags?: Tag[];
     source?: Source;
@@ -251,3 +222,8 @@ export interface CreateOtherCourseRequest {
   tags?: string[];
   availableTill?: string;
 }
+
+// Wishlist courses are stored in the other_courses collection with category = 'wishlist'
+export type WishlistCourseStatus = OtherCourseStatus;
+export type WishlistCourse = OtherCourse;
+export type CreateWishlistCourseRequest = Omit<CreateOtherCourseRequest, 'availableTill'>;

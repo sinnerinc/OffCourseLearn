@@ -3,7 +3,7 @@
 import React, { use, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MoreVertical, Trash2, Edit, ExternalLink, Archive, RotateCcw } from 'lucide-react';
+import { ArrowLeft, MoreVertical, Trash2, Edit, ExternalLink, Archive, RotateCcw, ArrowUpRight } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,6 +32,7 @@ import {
   useWishlistCourse,
   useUpdateWishlistCourse,
   useDeleteWishlistCourse,
+  usePromoteToOtherCourse,
 } from '@/lib/hooks';
 import { WishlistCourseForm, emptyWishlistCourseForm } from '@/components/wishlist-course-form';
 import type { Tag } from '@/types';
@@ -67,6 +68,7 @@ export default function WishlistDetailPage({ params }: WishlistDetailPageProps) 
   const { data: course, isLoading } = useWishlistCourse(slug);
   const updateWishlistCourse = useUpdateWishlistCourse();
   const deleteWishlistCourse = useDeleteWishlistCourse();
+  const promoteToOtherCourse = usePromoteToOtherCourse();
 
   const handleOpenEdit = () => {
     if (!course) return;
@@ -129,6 +131,17 @@ export default function WishlistDetailPage({ params }: WishlistDetailPageProps) 
       toast({ title: 'Restored', description: `"${course.name}" is back in your wishlist.` });
     } catch {
       toast({ title: 'Error', description: 'Failed to restore item.', variant: 'destructive' });
+    }
+  };
+
+  const handlePromote = async () => {
+    if (!course) return;
+    try {
+      await promoteToOtherCourse.mutateAsync(course.id);
+      toast({ title: 'Promoted', description: `"${course.name}" moved to Other Courses.` });
+      router.push(`/other-courses/${course.slug}`);
+    } catch {
+      toast({ title: 'Error', description: 'Failed to promote course.', variant: 'destructive' });
     }
   };
 
@@ -232,6 +245,10 @@ export default function WishlistDetailPage({ params }: WishlistDetailPageProps) 
             <DropdownMenuItem onClick={handleOpenEdit}>
               <Edit className="h-4 w-4 mr-2" />
               Edit Details
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handlePromote} disabled={promoteToOtherCourse.isPending}>
+              <ArrowUpRight className="h-4 w-4 mr-2" />
+              Promote to Other Courses
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {isArchived ? (

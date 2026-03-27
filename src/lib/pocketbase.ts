@@ -96,7 +96,6 @@ export const Collections = {
   NOTES: 'notes',
   BOOKMARKS: 'bookmarks',
   TAGS: 'tags',
-  WISHLIST_COURSES: 'wishlist_courses',
   SOURCES: 'sources',
   CURRENCIES: 'currencies',
   OTHER_COURSES: 'other_courses',
