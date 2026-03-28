@@ -18,7 +18,7 @@ async function getProgressForLessons(pb: PocketBase, lessonIds: string[]): Promi
   const results = await Promise.all(
     chunks.map((chunk) => {
       const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
-      return pb.collection(Collections.PROGRESS).getFullList<Progress>({ filter });
+      return pb.collection(Collections.PROGRESS).getFullList<Progress>({ filter, requestKey: null } as any);
     })
   );
   return results.flat();
@@ -61,7 +61,8 @@ export function useCourseProgress(courseId: string) {
       // First get all modules for the course
       const modules = await pb.collection(Collections.MODULES).getFullList({
         filter: `course = "${courseId}"`,
-      });
+        requestKey: null,
+      } as any);
 
       if (modules.length === 0) {
         return { progress: [], totalLessons: 0, completedLessons: 0 };
@@ -73,7 +74,8 @@ export function useCourseProgress(courseId: string) {
 
       const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
         filter: lessonFilter,
-      });
+        requestKey: null,
+      } as any);
 
       if (lessons.length === 0) {
         return { progress: [], totalLessons: 0, completedLessons: 0 };
@@ -159,7 +161,6 @@ export function useUpdateProgress() {
         logger.debug('WATCH', `Progress saved: ${watchedSeconds}s (lesson: ${lessonId})`);
       }
       queryClient.invalidateQueries({ queryKey: progressKeys.lesson(lessonId) });
-      queryClient.invalidateQueries({ queryKey: progressKeys.all });
     },
   });
 }

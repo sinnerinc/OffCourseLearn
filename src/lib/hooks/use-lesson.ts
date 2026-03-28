@@ -40,7 +40,8 @@ export function useLessonNavigation(lessonId: string, moduleId: string, courseId
       const modules = await pb.collection(Collections.MODULES).getFullList<Module>({
         filter: `course = "${courseId}"`,
         sort: 'sortOrder',
-      });
+        requestKey: null,
+      } as any);
 
       // Get all lessons in these modules
       const moduleIds = modules.map((m) => m.id);
@@ -49,7 +50,8 @@ export function useLessonNavigation(lessonId: string, moduleId: string, courseId
       const allLessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
         filter: lessonFilter,
         sort: 'sortOrder',
-      });
+        requestKey: null,
+      } as any);
 
       // Sort lessons by module order, then lesson order
       const sortedLessons = allLessons.sort((a, b) => {
