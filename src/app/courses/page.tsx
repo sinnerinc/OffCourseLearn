@@ -16,7 +16,7 @@ import {
   useViewMode,
   type ListRow,
 } from '@/components/course-list-view';
-import { useCourses, useTags } from '@/lib/hooks';
+import { useCourses, useTags, useCourseCounts } from '@/lib/hooks';
 import type { CourseFilters as CourseFiltersType, Course } from '@/types';
 
 function toListRow(course: Course): ListRow {
@@ -46,6 +46,7 @@ export default function CoursesPage() {
 
   const { data: courses, isLoading, refetch } = useCourses(filters);
   const { data: tags } = useTags();
+  const { data: courseCounts } = useCourseCounts();
 
   const filteredCourses = useMemo(() => {
     if (!courses) return [];
@@ -107,7 +108,14 @@ export default function CoursesPage() {
         viewMode === 'grid' ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredCourses.map((course) => (
-              <CourseCard key={course.id} course={course} tags={course.expand?.tags} />
+              <CourseCard
+                key={course.id}
+                course={course}
+                tags={course.expand?.tags}
+                modulesCount={courseCounts?.[course.id]?.modulesCount}
+                lessonsCount={courseCounts?.[course.id]?.lessonsCount}
+                completedLessons={courseCounts?.[course.id]?.completedLessons}
+              />
             ))}
           </div>
         ) : (

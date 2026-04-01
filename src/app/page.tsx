@@ -15,12 +15,13 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseCard } from '@/components/course-card';
 import { AddCourseDialog } from '@/components/add-course-dialog';
-import { useCourses, useCourseStats } from '@/lib/hooks';
+import { useCourses, useCourseStats, useCourseCounts } from '@/lib/hooks';
 import type { Course } from '@/types';
 
 export default function DashboardPage() {
   const { data: courses, isLoading: coursesLoading, refetch } = useCourses();
   const { data: stats, isLoading: statsLoading } = useCourseStats();
+  const { data: courseCounts } = useCourseCounts();
 
   const recentCourses = courses?.slice(0, 4) || [];
   const inProgressCourses = courses?.filter((c: Course) => c.status === 'in_progress') || [];
@@ -116,7 +117,13 @@ export default function DashboardPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {inProgressCourses.slice(0, 4).map((course: Course) => (
-              <CourseCard key={course.id} course={course} />
+              <CourseCard
+                key={course.id}
+                course={course}
+                modulesCount={courseCounts?.[course.id]?.modulesCount}
+                lessonsCount={courseCounts?.[course.id]?.lessonsCount}
+                completedLessons={courseCounts?.[course.id]?.completedLessons}
+              />
             ))}
           </div>
         </section>
@@ -149,7 +156,13 @@ export default function DashboardPage() {
         ) : recentCourses.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {recentCourses.map((course: Course) => (
-              <CourseCard key={course.id} course={course} />
+              <CourseCard
+                key={course.id}
+                course={course}
+                modulesCount={courseCounts?.[course.id]?.modulesCount}
+                lessonsCount={courseCounts?.[course.id]?.lessonsCount}
+                completedLessons={courseCounts?.[course.id]?.completedLessons}
+              />
             ))}
           </div>
         ) : (

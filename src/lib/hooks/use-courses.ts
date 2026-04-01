@@ -222,6 +222,59 @@ export function useDeleteTag() {
   });
 }
 
+// Get module, lesson, and progress counts for all courses
+export function useCourseCounts() {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: ['courseCounts'],
+    queryFn: async () => {
+      const modules = await pb.collection(Collections.MODULES).getFullList<Module>();
+      const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>();
+
+      const moduleIdToCourseId: Record<string, string> = {};
+      const modulesByCourse: Record<string, number> = {};
+      for (const mod of modules) {
+        moduleIdToCourseId[mod.id] = mod.course;
+        modulesByCourse[mod.course] = (modulesByCourse[mod.course] || 0) + 1;
+      }
+
+      const lessonIdToCourseId: Record<string, string> = {};
+      const lessonsByCourse: Record<string, number> = {};
+      for (const lesson of lessons) {
+        const courseId = moduleIdToCourseId[lesson.module];
+        if (courseId) {
+          lessonIdToCourseId[lesson.id] = courseId;
+          lessonsByCourse[courseId] = (lessonsByCourse[courseId] || 0) + 1;
+        }
+      }
+
+      const progress = await pb.collection(Collections.PROGRESS).getFullList({
+        filter: 'completed = true',
+      } as any);
+
+      const completedByCourse: Record<string, number> = {};
+      for (const p of progress) {
+        const courseId = lessonIdToCourseId[p.lesson];
+        if (courseId) {
+          completedByCourse[courseId] = (completedByCourse[courseId] || 0) + 1;
+        }
+      }
+
+      const counts: Record<string, { modulesCount: number; lessonsCount: number; completedLessons: number }> = {};
+      for (const courseId of Object.keys(modulesByCourse)) {
+        counts[courseId] = {
+          modulesCount: modulesByCourse[courseId],
+          lessonsCount: lessonsByCourse[courseId] || 0,
+          completedLessons: completedByCourse[courseId] || 0,
+        };
+      }
+
+      return counts;
+    },
+  });
+}
+
 // Get course stats
 export function useCourseStats() {
   const pb = getPocketBase();
