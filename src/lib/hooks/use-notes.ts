@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
-import type { Note, Bookmark } from '@/types';
+import type { Note, Bookmark, Lesson } from '@/types';
 
 // Query keys
 export const noteKeys = {
@@ -139,5 +139,63 @@ export function useDeleteBookmark() {
       logger.info('WATCH', `Bookmark deleted: ${bookmarkId} (lesson: ${lessonId})`);
       queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
     },
+  });
+}
+
+// Check if a course has any notes or bookmarks (used before deletion)
+export function useCourseNotesAndBookmarks(courseId: string, enabled: boolean) {
+  const pb = getPocketBase();
+
+  return useQuery({
+    queryKey: ['course-notes-bookmarks', courseId],
+    queryFn: async () => {
+      const modules = await pb.collection(Collections.MODULES).getFullList({
+        filter: `course = "${courseId}"`,
+        requestKey: null,
+      } as any);
+
+      if (modules.length === 0) {
+        return { hasNotes: false, hasBookmarks: false };
+      }
+
+      const moduleIds = modules.map((m) => m.id);
+      const lessonFilter = moduleIds.map((id) => `module = "${id}"`).join(' || ');
+      const lessons = await pb.collection(Collections.LESSONS).getFullList<Lesson>({
+        filter: lessonFilter,
+        requestKey: null,
+      } as any);
+
+      if (lessons.length === 0) {
+        return { hasNotes: false, hasBookmarks: false };
+      }
+
+      const lessonIds = lessons.map((l) => l.id);
+      const chunkSize = 20;
+      const chunks: string[][] = [];
+      for (let i = 0; i < lessonIds.length; i += chunkSize) {
+        chunks.push(lessonIds.slice(i, i + chunkSize));
+      }
+
+      const [notesResults, bookmarksResults] = await Promise.all([
+        Promise.all(
+          chunks.map((chunk) => {
+            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
+            return pb.collection(Collections.NOTES).getList<Note>(1, 1, { filter, requestKey: null } as any);
+          })
+        ),
+        Promise.all(
+          chunks.map((chunk) => {
+            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
+            return pb.collection(Collections.BOOKMARKS).getList<Bookmark>(1, 1, { filter, requestKey: null } as any);
+          })
+        ),
+      ]);
+
+      const hasNotes = notesResults.some((r) => r.totalItems > 0);
+      const hasBookmarks = bookmarksResults.some((r) => r.totalItems > 0);
+
+      return { hasNotes, hasBookmarks };
+    },
+    enabled: !!courseId && enabled,
   });
 }

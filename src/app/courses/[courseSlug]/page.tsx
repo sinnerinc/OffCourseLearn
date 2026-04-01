@@ -43,6 +43,7 @@ import {
   useDeleteCourse,
   useUpdateCourse,
   useResetCourseProgress,
+  useCourseNotesAndBookmarks,
 } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -70,6 +71,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+  const [deleteConfirmTitle, setDeleteConfirmTitle] = React.useState('');
   const [showEditDialog, setShowEditDialog] = React.useState(false);
   const [showProgressDialog, setShowProgressDialog] = React.useState(false);
   const [showResetConfirm, setShowResetConfirm] = React.useState(false);
@@ -82,6 +84,10 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const deleteCourse = useDeleteCourse();
   const updateCourse = useUpdateCourse();
   const resetCourseProgress = useResetCourseProgress();
+  const { data: notesAndBookmarks, isLoading: notesAndBookmarksLoading } = useCourseNotesAndBookmarks(
+    course?.id || '',
+    showDeleteDialog
+  );
 
   const handleOpenEdit = () => {
     if (!course) return;
@@ -489,26 +495,58 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+      <Dialog open={showDeleteDialog} onOpenChange={(open) => {
+        setShowDeleteDialog(open);
+        if (!open) setDeleteConfirmTitle('');
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete Course</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete &quot;{course.title}&quot;? This action
-              cannot be undone. All progress, notes, and bookmarks will be lost.
+              This action cannot be undone. All progress, notes, and bookmarks will be permanently deleted.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-4 py-2">
+            {notesAndBookmarksLoading ? (
+              <div className="h-10 rounded-md bg-muted animate-pulse" />
+            ) : notesAndBookmarks && (notesAndBookmarks.hasNotes || notesAndBookmarks.hasBookmarks) ? (
+              <div className="rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                <strong>Warning:</strong> There are {[
+                  notesAndBookmarks.hasNotes && 'notes',
+                  notesAndBookmarks.hasBookmarks && 'bookmarks',
+                ].filter(Boolean).join(' and ')} created during this course — they will be deleted. Consider exporting them first.
+              </div>
+            ) : notesAndBookmarks ? (
+              <div className="rounded-md border border-green-600 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
+                <span>&#10003;</span> There are no notes or bookmarks created during this course.
+              </div>
+            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="delete-confirm-title">
+                Type <strong>{course.title}</strong> to confirm deletion
+              </Label>
+              <Input
+                id="delete-confirm-title"
+                value={deleteConfirmTitle}
+                onChange={(e) => setDeleteConfirmTitle(e.target.value)}
+                placeholder={course.title}
+              />
+            </div>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setShowDeleteDialog(false)}
+              onClick={() => {
+                setShowDeleteDialog(false);
+                setDeleteConfirmTitle('');
+              }}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
               onClick={handleDelete}
-              disabled={deleteCourse.isPending}
+              disabled={deleteCourse.isPending || deleteConfirmTitle !== course.title}
             >
               {deleteCourse.isPending ? 'Deleting...' : 'Delete'}
             </Button>
