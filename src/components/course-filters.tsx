@@ -30,10 +30,11 @@ interface CourseFiltersProps {
 }
 
 const statusOptions = [
-  { value: 'all', label: 'All Status' },
+  { value: 'all', label: 'Active' },
   { value: 'not_started', label: 'Not Started' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'completed', label: 'Completed' },
+  { value: 'archived', label: 'Archived' },
 ];
 
 export function CourseFilters({

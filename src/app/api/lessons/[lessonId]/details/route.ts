@@ -42,6 +42,7 @@ export async function GET(
     }
 
     return NextResponse.json({
+      title: lesson.title,
       filePath,
       fileExists,
       fileSize,

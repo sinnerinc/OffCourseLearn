@@ -10,6 +10,7 @@ import {
   Trash2,
   Edit,
   FolderOpen,
+  Archive,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -58,12 +59,14 @@ const statusColors = {
   not_started: 'bg-muted text-muted-foreground',
   in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  archived: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
 };
 
 const statusLabels = {
   not_started: 'Not Started',
   in_progress: 'In Progress',
   completed: 'Completed',
+  archived: 'Archived',
 };
 
 export default function CourseDetailPage({ params }: CourseDetailPageProps) {
@@ -72,6 +75,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const { toast } = useToast();
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [deleteConfirmTitle, setDeleteConfirmTitle] = React.useState('');
+  const [showArchiveDialog, setShowArchiveDialog] = React.useState(false);
   const [showEditDialog, setShowEditDialog] = React.useState(false);
   const [showProgressDialog, setShowProgressDialog] = React.useState(false);
   const [showResetConfirm, setShowResetConfirm] = React.useState(false);
@@ -157,6 +161,28 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         description: 'Failed to delete course.',
         variant: 'destructive',
       });
+    }
+  };
+
+  const handleArchive = async () => {
+    if (!course) return;
+    try {
+      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'archived' } });
+      toast({ title: 'Course archived', description: 'The course has been archived.' });
+      setShowArchiveDialog(false);
+      router.push('/courses');
+    } catch {
+      toast({ title: 'Error', description: 'Failed to archive course.', variant: 'destructive' });
+    }
+  };
+
+  const handleUnarchive = async () => {
+    if (!course) return;
+    try {
+      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      toast({ title: 'Course unarchived', description: 'The course has been restored to Not Started.' });
+    } catch {
+      toast({ title: 'Error', description: 'Failed to unarchive course.', variant: 'destructive' });
     }
   };
 
@@ -310,6 +336,18 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 <Play className="h-4 w-4 mr-2" />
                 Edit course progress
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {course.status === 'archived' ? (
+                <DropdownMenuItem onClick={handleUnarchive}>
+                  <Archive className="h-4 w-4 mr-2" />
+                  Unarchive Course
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => setShowArchiveDialog(true)}>
+                  <Archive className="h-4 w-4 mr-2" />
+                  Archive Course
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive"
@@ -549,6 +587,26 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               disabled={deleteCourse.isPending || deleteConfirmTitle !== course.title}
             >
               {deleteCourse.isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Archive Confirmation Dialog */}
+      <Dialog open={showArchiveDialog} onOpenChange={setShowArchiveDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Archive Course</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to archive this course? It will be hidden from the main views but nothing will be deleted. You can unarchive it at any time.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowArchiveDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleArchive} disabled={updateCourse.isPending}>
+              {updateCourse.isPending ? 'Archiving...' : 'Archive'}
             </Button>
           </DialogFooter>
         </DialogContent>

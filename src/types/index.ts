@@ -1,6 +1,6 @@
 import type { RecordModel } from 'pocketbase';
 
-export type CourseStatus = 'not_started' | 'in_progress' | 'completed';
+export type CourseStatus = 'not_started' | 'in_progress' | 'completed' | 'archived';
 
 export interface Tag extends RecordModel {
   name: string;

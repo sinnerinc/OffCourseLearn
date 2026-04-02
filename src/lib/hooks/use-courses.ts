@@ -29,8 +29,13 @@ export function useCourses(filters: CourseFilters = {}) {
     queryFn: async () => {
       const filterParts: string[] = [];
 
-      if (filters.status && filters.status !== 'all') {
-        filterParts.push(`status = "${filters.status}"`);
+      if (filters.status === 'archived') {
+        filterParts.push(`status = "archived"`);
+      } else if (filters.status && filters.status !== 'all') {
+        filterParts.push(`status = "${filters.status}" && status != "archived"`);
+      } else {
+        // default: exclude archived
+        filterParts.push(`status != "archived"`);
       }
 
       if (filters.search) {

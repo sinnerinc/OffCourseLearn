@@ -1,6 +1,7 @@
 'use client';
 
 import React, { use, useState, useCallback, useRef, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -49,6 +50,7 @@ import {
   useUpdateCourse,
   useUpdateCourseStatus,
   useWatchSettings,
+  lessonKeys,
 } from '@/lib/hooks';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
@@ -62,6 +64,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const { courseSlug, lessonSlug } = use(params);
   const router = useRouter();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const videoTimeRef = useRef(0);
   const videoDurationRef = useRef(0);
   const progressRecordIdRef = useRef<string | null>(null);
@@ -538,6 +541,9 @@ export default function LessonPage({ params }: LessonPageProps) {
         lessonId={lessonId}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
+        onLessonUpdated={() => {
+          queryClient.invalidateQueries({ queryKey: lessonKeys.detail(course?.id || '', lessonSlug) });
+        }}
       />
     </div>
   );
