@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react';
 import {
   Play,
   Pause,
   Volume2,
   VolumeX,
   Maximize,
-  SkipBack,
-  SkipForward,
+  Rewind,
+  FastForward,
   Settings,
+  BookmarkPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -24,6 +25,8 @@ import { cn, formatDuration, throttle } from '@/lib/utils';
 export interface VideoPlayerHandle {
   seek: (time: number) => void;
   getCurrentTime: () => number;
+  pause: () => void;
+  play: () => void;
 }
 
 interface VideoPlayerProps {
@@ -31,32 +34,41 @@ interface VideoPlayerProps {
   initialTime?: number;
   autoPlay?: boolean;
   seekTo?: number | null;
+  skipSeconds?: number;
   onPlay?: () => void;
   onTimeUpdate?: (currentTime: number) => void;
   onEnded?: () => void;
   onPause?: (currentTime: number, duration: number) => void;
   onProgress?: (currentTime: number, duration: number) => void;
+  onAddBookmark?: () => void;
   className?: string;
 }
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const SKIP_SECONDS = 10;
+const DEFAULT_SKIP_SECONDS = 10;
+const DOUBLE_CLICK_DELAY = 250;
 
-export function VideoPlayer({
-  lessonId,
-  initialTime = 0,
-  autoPlay = false,
-  seekTo,
-  onPlay,
-  onTimeUpdate,
-  onEnded,
-  onPause,
-  onProgress,
-  className,
-}: VideoPlayerProps) {
+export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function VideoPlayer(
+  {
+    lessonId,
+    initialTime = 0,
+    autoPlay = false,
+    seekTo,
+    skipSeconds = DEFAULT_SKIP_SECONDS,
+    onPlay,
+    onTimeUpdate,
+    onEnded,
+    onPause,
+    onProgress,
+    onAddBookmark,
+    className,
+  },
+  ref
+) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const clickTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -66,10 +78,24 @@ export function VideoPlayer({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showControls, setShowControls] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // skipFeedback.key changes on every double-click to re-trigger the animation
+  const [skipFeedback, setSkipFeedback] = useState<{ direction: 'backward' | 'forward'; key: number } | null>(null);
 
   const hideControlsTimeout = useRef<NodeJS.Timeout | null>(null);
 
   const videoSrc = `/api/video/${lessonId}`;
+
+  // Expose imperative handle for external pause/play/seek
+  useImperativeHandle(ref, () => ({
+    seek: (time: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.currentTime = Math.max(0, Math.min(time, video.duration));
+    },
+    getCurrentTime: () => videoRef.current?.currentTime ?? 0,
+    pause: () => videoRef.current?.pause(),
+    play: () => videoRef.current?.play().catch(() => {}),
+  }));
 
   // Throttled progress callback
   const throttledProgress = useCallback(
@@ -189,6 +215,7 @@ export function VideoPlayer({
 
   // Progress bar click
   const handleProgressClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     const progress = progressRef.current;
     const video = videoRef.current;
     if (!progress || !video) return;
@@ -211,6 +238,50 @@ export function VideoPlayer({
     }, 3000);
   }, [isPlaying]);
 
+  // Single click / double-click handler for the video overlay
+  const handleOverlayClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    // Ignore clicks on buttons, sliders, or other interactive controls
+    if (target.closest('button, [role="slider"]')) return;
+
+    const container = containerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+
+    if (clickTimerRef.current !== null) {
+      // Second click within delay → double click
+      clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = null;
+
+      if (relX < 0.35) {
+        skip(-skipSeconds);
+        setSkipFeedback({ direction: 'backward', key: Date.now() });
+      } else if (relX > 0.65) {
+        skip(skipSeconds);
+        setSkipFeedback({ direction: 'forward', key: Date.now() });
+      } else {
+        // Double click in center area — toggle fullscreen
+        toggleFullscreen();
+      }
+    } else {
+      // First click — wait to see if a second click follows
+      clickTimerRef.current = setTimeout(() => {
+        clickTimerRef.current = null;
+        togglePlay();
+        showControlsTemporarily();
+      }, DOUBLE_CLICK_DELAY);
+    }
+  }, [skip, skipSeconds, togglePlay, showControlsTemporarily]);
+
+  // Cleanup double-click timer on unmount
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+    };
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -227,12 +298,12 @@ export function VideoPlayer({
         case 'ArrowLeft':
         case 'j':
           e.preventDefault();
-          skip(-SKIP_SECONDS);
+          skip(-skipSeconds);
           break;
         case 'ArrowRight':
         case 'l':
           e.preventDefault();
-          skip(SKIP_SECONDS);
+          skip(skipSeconds);
           break;
         case 'ArrowUp':
           e.preventDefault();
@@ -255,7 +326,7 @@ export function VideoPlayer({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [togglePlay, skip, handleVolumeChange, volume, toggleMute, toggleFullscreen]);
+  }, [togglePlay, skip, skipSeconds, handleVolumeChange, volume, toggleMute, toggleFullscreen]);
 
   // Fullscreen change listener
   useEffect(() => {
@@ -275,6 +346,7 @@ export function VideoPlayer({
   }, [seekTo, seek]);
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const effectiveVolume = isMuted ? 0 : volume;
 
   return (
     <div
@@ -291,7 +363,6 @@ export function VideoPlayer({
         ref={videoRef}
         src={videoSrc}
         className="h-full w-full object-contain"
-        onClick={togglePlay}
         onPlay={() => { setIsPlaying(true); onPlay?.(); }}
         onPause={() => {
           setIsPlaying(false);
@@ -304,17 +375,39 @@ export function VideoPlayer({
         onEnded={onEnded}
       />
 
+      {/* Click / double-click overlay — covers entire player, sits above video */}
+      <div
+        className="absolute inset-0 cursor-pointer"
+        onClick={handleOverlayClick}
+      />
+
+      {/* Skip feedback flash */}
+      {skipFeedback && (
+        <div
+          key={skipFeedback.key}
+          className={cn(
+            'pointer-events-none absolute top-1/2 -translate-y-1/2 flex flex-col items-center gap-1',
+            'animate-fadeInOut',
+            skipFeedback.direction === 'backward' ? 'left-[10%]' : 'right-[10%]'
+          )}
+        >
+          <div className="rounded-full bg-black/50 px-4 py-2 text-white text-sm font-semibold">
+            {skipFeedback.direction === 'backward' ? `−${skipSeconds}s` : `+${skipSeconds}s`}
+          </div>
+        </div>
+      )}
+
       {/* Controls overlay */}
       <div
         className={cn(
-          'absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent transition-opacity',
+          'pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent transition-opacity',
           showControls ? 'opacity-100' : 'opacity-0'
         )}
       >
         {/* Progress bar */}
         <div
           ref={progressRef}
-          className="mx-4 mb-2 h-1 cursor-pointer rounded-full bg-white/30 hover:h-2 transition-all"
+          className="pointer-events-auto mx-4 mb-2 h-1 cursor-pointer rounded-full bg-white/30 hover:h-2 transition-all"
           onClick={handleProgressClick}
         >
           <div
@@ -324,12 +417,12 @@ export function VideoPlayer({
         </div>
 
         {/* Control buttons */}
-        <div className="flex items-center gap-2 px-4 pb-4">
+        <div className="pointer-events-auto flex items-center gap-2 px-4 pb-4">
           <Button
             variant="ghost"
             size="icon"
             className="text-white hover:bg-white/20"
-            onClick={togglePlay}
+            onClick={(e) => { e.stopPropagation(); togglePlay(); }}
           >
             {isPlaying ? (
               <Pause className="h-5 w-5" />
@@ -342,18 +435,18 @@ export function VideoPlayer({
             variant="ghost"
             size="icon"
             className="text-white hover:bg-white/20"
-            onClick={() => skip(-SKIP_SECONDS)}
+            onClick={(e) => { e.stopPropagation(); skip(-skipSeconds); }}
           >
-            <SkipBack className="h-5 w-5" />
+            <Rewind className="h-5 w-5" />
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
             className="text-white hover:bg-white/20"
-            onClick={() => skip(SKIP_SECONDS)}
+            onClick={(e) => { e.stopPropagation(); skip(skipSeconds); }}
           >
-            <SkipForward className="h-5 w-5" />
+            <FastForward className="h-5 w-5" />
           </Button>
 
           {/* Time display */}
@@ -363,13 +456,29 @@ export function VideoPlayer({
 
           <div className="flex-1" />
 
-          {/* Volume */}
-          <div className="flex items-center gap-2">
+          {/* Bookmark button */}
+          {onAddBookmark && (
             <Button
               variant="ghost"
               size="icon"
               className="text-white hover:bg-white/20"
-              onClick={toggleMute}
+              onClick={(e) => { e.stopPropagation(); onAddBookmark(); }}
+              title="Add bookmark"
+            >
+              <BookmarkPlus className="h-5 w-5" />
+            </Button>
+          )}
+
+          {/* Volume — white fill = set volume, dim track = unused */}
+          <div
+            className="flex items-center gap-2"
+            style={{ '--primary': '0 0% 100%', '--secondary': '0 0% 100% / 0.25' } as React.CSSProperties}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20"
+              onClick={(e) => { e.stopPropagation(); toggleMute(); }}
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="h-5 w-5" />
@@ -379,7 +488,7 @@ export function VideoPlayer({
             </Button>
             <Slider
               className="w-20"
-              value={[isMuted ? 0 : volume]}
+              value={[effectiveVolume]}
               max={1}
               step={0.01}
               onValueChange={handleVolumeChange}
@@ -393,6 +502,7 @@ export function VideoPlayer({
                 variant="ghost"
                 size="sm"
                 className="text-white hover:bg-white/20"
+                onClick={(e) => e.stopPropagation()}
               >
                 <Settings className="mr-1 h-4 w-4" />
                 {playbackRate}x
@@ -416,19 +526,16 @@ export function VideoPlayer({
             variant="ghost"
             size="icon"
             className="text-white hover:bg-white/20"
-            onClick={toggleFullscreen}
+            onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
           >
             <Maximize className="h-5 w-5" />
           </Button>
         </div>
       </div>
 
-      {/* Center play button overlay when paused */}
+      {/* Center play/pause indicator when paused — visual only, no click handler */}
       {!isPlaying && showControls && (
-        <div
-          className="absolute inset-0 flex items-center justify-center cursor-pointer"
-          onClick={togglePlay}
-        >
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="rounded-full bg-black/50 p-4">
             <Play className="h-12 w-12 text-white" />
           </div>
@@ -436,4 +543,4 @@ export function VideoPlayer({
       )}
     </div>
   );
-}
+});

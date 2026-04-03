@@ -8,11 +8,15 @@ const STORAGE_KEY = 'offcourselearn:watchSettings';
 export interface WatchSettings {
   autoMarkWatched: boolean;
   autoPlayNext: boolean;
+  skipSeconds: number;
+  pauseOnBookmark: boolean;
 }
 
 const DEFAULT_SETTINGS: WatchSettings = {
   autoMarkWatched: false,
   autoPlayNext: false,
+  skipSeconds: 10,
+  pauseOnBookmark: false,
 };
 
 function loadSettings(): WatchSettings {
@@ -69,5 +73,23 @@ export function useWatchSettings() {
     });
   }, []);
 
-  return { settings, setAutoMarkWatched, setAutoPlayNext };
+  const setSkipSeconds = useCallback((value: number) => {
+    setSettings((prev) => {
+      const next: WatchSettings = { ...prev, skipSeconds: Math.max(1, value) };
+      saveSettings(next);
+      logger.info('SETTINGS', `Watch setting changed: skipSeconds=${next.skipSeconds}`);
+      return next;
+    });
+  }, []);
+
+  const setPauseOnBookmark = useCallback((value: boolean) => {
+    setSettings((prev) => {
+      const next: WatchSettings = { ...prev, pauseOnBookmark: value };
+      saveSettings(next);
+      logger.info('SETTINGS', `Watch setting changed: pauseOnBookmark=${value}`);
+      return next;
+    });
+  }, []);
+
+  return { settings, setAutoMarkWatched, setAutoPlayNext, setSkipSeconds, setPauseOnBookmark };
 }

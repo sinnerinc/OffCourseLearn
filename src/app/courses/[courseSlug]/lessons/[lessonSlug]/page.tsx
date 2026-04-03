@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CheckCircle2,
   Circle,
+  Clock,
   Loader2,
   MoreVertical,
 } from 'lucide-react';
@@ -18,6 +19,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { VideoPlayer } from '@/components/video-player';
+import { VideoPlayer, type VideoPlayerHandle } from '@/components/video-player';
 import { MarkdownEditor } from '@/components/markdown-editor';
 import { BookmarkList } from '@/components/bookmark-list';
 import { LessonList } from '@/components/lesson-list';
@@ -54,6 +64,7 @@ import {
 } from '@/lib/hooks';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
+import { formatDuration } from '@/lib/utils';
 import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
 
 interface LessonPageProps {
@@ -65,13 +76,19 @@ export default function LessonPage({ params }: LessonPageProps) {
   const router = useRouter();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const videoRef = useRef<VideoPlayerHandle>(null);
   const videoTimeRef = useRef(0);
   const videoDurationRef = useRef(0);
   const progressRecordIdRef = useRef<string | null>(null);
   const hasPromptedStartRef = useRef(false);
+  const isVideoPlayingRef = useRef(false);
+  const wasPlayingBeforeBookmarkRef = useRef(false);
 
   const [noteContent, setNoteContent] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [bookmarkDialogOpen, setBookmarkDialogOpen] = useState(false);
+  const [bookmarkTimestamp, setBookmarkTimestamp] = useState(0);
+  const [bookmarkLabel, setBookmarkLabel] = useState('');
 
   const { data: course } = useCourse(courseSlug);
   const { data: lesson, isLoading: lessonLoading } = useLesson(lessonSlug, course?.id || '');
@@ -125,6 +142,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   }, [lessonId]);
 
   const handleVideoPlay = useCallback(() => {
+    isVideoPlayingRef.current = true;
     if (!course || course.status !== 'not_started' || hasPromptedStartRef.current) return;
     hasPromptedStartRef.current = true;
     toast({
@@ -302,6 +320,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   // Handle video pause - save immediately
   const handleVideoPause = useCallback(
     (currentTime: number, duration: number) => {
+      isVideoPlayingRef.current = false;
       videoTimeRef.current = currentTime;
       videoDurationRef.current = duration;
       updateProgress.mutate({
@@ -311,6 +330,40 @@ export default function LessonPage({ params }: LessonPageProps) {
     },
     [lessonId, updateProgress]
   );
+
+  // Handle bookmark dialog open — capture timestamp, exit fullscreen, pause if setting is on
+  const handleBookmarkDialogOpen = useCallback(async () => {
+    // Capture the current time at the moment the button is clicked
+    setBookmarkTimestamp(videoTimeRef.current);
+    setBookmarkLabel('');
+
+    // Exit fullscreen if active (dialog portals to document.body, invisible in fullscreen)
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+
+    if (settings.pauseOnBookmark) {
+      wasPlayingBeforeBookmarkRef.current = isVideoPlayingRef.current;
+      videoRef.current?.pause();
+    }
+    setBookmarkDialogOpen(true);
+  }, [settings.pauseOnBookmark]);
+
+  // Handle bookmark dialog close — resume if we paused it
+  const handleBookmarkDialogClose = useCallback((open: boolean) => {
+    setBookmarkDialogOpen(open);
+    if (!open && settings.pauseOnBookmark && wasPlayingBeforeBookmarkRef.current) {
+      wasPlayingBeforeBookmarkRef.current = false;
+      videoRef.current?.play();
+    }
+  }, [settings.pauseOnBookmark]);
+
+  // Submit add-bookmark from the page-level dialog
+  const handleBookmarkSubmit = useCallback(() => {
+    if (!bookmarkLabel.trim()) return;
+    handleAddBookmark(bookmarkTimestamp, bookmarkLabel.trim());
+    handleBookmarkDialogClose(false);
+  }, [bookmarkLabel, bookmarkTimestamp, handleAddBookmark, handleBookmarkDialogClose]);
 
   // Handle seek from bookmark
   const [seekTo, setSeekTo] = useState<number | null>(null);
@@ -379,14 +432,17 @@ export default function LessonPage({ params }: LessonPageProps) {
             {/* Video Player */}
             {progressFetched ? (
               <VideoPlayer
+                ref={videoRef}
                 lessonId={lessonId}
                 initialTime={progress?.watchedSeconds || 0}
                 autoPlay={settings.autoPlayNext}
                 seekTo={seekTo}
+                skipSeconds={settings.skipSeconds}
                 onPlay={handleVideoPlay}
                 onProgress={handleVideoProgress}
                 onPause={handleVideoPause}
                 onEnded={handleVideoEnded}
+                onAddBookmark={handleBookmarkDialogOpen}
                 className="w-full aspect-video"
               />
             ) : (
@@ -496,8 +552,7 @@ export default function LessonPage({ params }: LessonPageProps) {
                   <CardContent className="pt-6">
                     <BookmarkList
                       bookmarks={bookmarks || []}
-                      currentTime={videoTimeRef.current}
-                      onAdd={handleAddBookmark}
+                      onAddBookmark={handleBookmarkDialogOpen}
                       onDelete={handleDeleteBookmark}
                       onSeek={handleSeek}
                     />
@@ -536,6 +591,42 @@ export default function LessonPage({ params }: LessonPageProps) {
           </div>
         </div>
       </div>
+
+      {/* Add Bookmark dialog — always rendered at page level so it works regardless of active tab */}
+      <Dialog open={bookmarkDialogOpen} onOpenChange={handleBookmarkDialogClose}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Bookmark</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Clock className="h-4 w-4" />
+              <span>Timestamp: {formatDuration(bookmarkTimestamp)}</span>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bookmark-label">Label</Label>
+              <Input
+                id="bookmark-label"
+                value={bookmarkLabel}
+                onChange={(e) => setBookmarkLabel(e.target.value)}
+                placeholder="Enter bookmark label..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleBookmarkSubmit();
+                }}
+                autoFocus
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handleBookmarkDialogClose(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleBookmarkSubmit} disabled={!bookmarkLabel.trim()}>
+              Add Bookmark
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <LessonDetailsDialog
         lessonId={lessonId}

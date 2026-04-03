@@ -108,11 +108,11 @@ export default function SettingsPage() {
           </AccordionContent>
         </AccordionItem>
 
-        {/* Watching course */}
+        {/* Playback */}
         <AccordionItem value="watching" className="border rounded-lg overflow-hidden">
           <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
             <div className="text-left">
-              <p className="font-semibold">Watching course</p>
+              <p className="font-semibold">Playback</p>
               <CardDescription>Configure playback behaviour when watching lessons</CardDescription>
             </div>
           </AccordionTrigger>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
 // ─── Watching Section ───────────────────────────────────────────────────────────
 
 function WatchingSection() {
-  const { settings, setAutoMarkWatched, setAutoPlayNext } = useWatchSettings();
+  const { settings, setAutoMarkWatched, setAutoPlayNext, setSkipSeconds, setPauseOnBookmark } = useWatchSettings();
 
   return (
     <div className="space-y-4">
@@ -228,6 +228,41 @@ function WatchingSection() {
         <div>
           <Label htmlFor="autoPlayNext" className="cursor-pointer">Auto-play next lesson</Label>
           <p className="text-sm text-muted-foreground">Automatically advance to the next lesson when the current one ends</p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div>
+          <Label htmlFor="skipSeconds" className="cursor-pointer">Skip forward / backward</Label>
+          <p className="text-sm text-muted-foreground">Seconds to skip when using skip buttons or double-tap</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="skipSeconds"
+            type="number"
+            min={1}
+            max={120}
+            value={settings.skipSeconds}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!isNaN(v)) setSkipSeconds(v);
+            }}
+            className="w-20 text-right"
+          />
+          <span className="text-sm text-muted-foreground">s</span>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id="pauseOnBookmark"
+          checked={settings.pauseOnBookmark}
+          onCheckedChange={(checked) => setPauseOnBookmark(!!checked)}
+          className="mt-0.5"
+        />
+        <div>
+          <Label htmlFor="pauseOnBookmark" className="cursor-pointer">Pause when adding a bookmark</Label>
+          <p className="text-sm text-muted-foreground">Automatically pause playback when the add-bookmark dialog opens, and resume when it closes</p>
         </div>
       </div>
     </div>
