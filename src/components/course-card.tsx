@@ -22,12 +22,14 @@ const statusColors = {
   not_started: 'bg-muted text-muted-foreground',
   in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+  archived: 'bg-muted text-muted-foreground opacity-60',
 };
 
 const statusLabels = {
   not_started: 'Not Started',
   in_progress: 'In Progress',
   completed: 'Completed',
+  archived: 'Archived',
 };
 
 export function CourseCard({
