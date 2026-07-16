@@ -111,11 +111,6 @@ export interface LessonWithProgress extends Lesson {
 }
 
 // API request types
-export interface ScanCourseRequest {
-  folderPath: string;
-  title?: string;
-}
-
 export interface ScanCourseResponse {
   course: Course;
   modulesCount: number;
@@ -227,3 +222,76 @@ export interface CreateOtherCourseRequest {
 export type WishlistCourseStatus = OtherCourseStatus;
 export type WishlistCourse = OtherCourse;
 export type CreateWishlistCourseRequest = Omit<CreateOtherCourseRequest, 'availableTill'>;
+
+// Rescan course types
+
+export type RescanLessonDiff =
+  | { type: 'unchanged'; lessonId: string; filePath: string; title: string; durationUnknown?: boolean }
+  | { type: 'durationChanged'; lessonId: string; filePath: string; title: string; oldDuration: number; newDuration: number }
+  | { type: 'new'; filePath: string; title: string; diskSortOrder: number; duration: number | null }
+  | { type: 'removed'; lessonId: string; filePath: string; title: string; duration: number; hasNotes: boolean; hasBookmarks: boolean }
+  | {
+      type: 'renamed';
+      lessonId: string;
+      oldFilePath: string;
+      newFilePath: string;
+      oldTitle: string;
+      newTitle: string;
+      oldDuration: number;
+      newDuration: number | null;
+      diskSortOrder: number;
+      confidence: number;
+    };
+
+export interface RescanModuleDiff {
+  status: 'unchanged' | 'new' | 'removed';
+  moduleId?: string;
+  folderPath: string;
+  title: string;
+  diskSortOrder?: number;
+  lessons: RescanLessonDiff[];
+  removedModuleInfo?: { lessonCount: number; anyHasNotesOrBookmarks: boolean };
+}
+
+export interface RescanDiffSummary {
+  durationChanges: number;
+  newLessons: number;
+  removedLessons: number;
+  renamedLessons: number;
+  newModules: number;
+  removedModules: number;
+  hasAnyChanges: boolean;
+}
+
+export interface RescanDiffResult {
+  courseId: string;
+  folderMissing: boolean;
+  modules: RescanModuleDiff[];
+  summary: RescanDiffSummary;
+}
+
+export type RescanDiffResponse = RescanDiffResult;
+
+export type MissingLessonAction = 'keep' | 'removeNoteFree' | 'removeAll';
+
+export interface RescanApplyRequest {
+  applyDurationChanges: boolean;
+  applyNewLessons: boolean;
+  missingLessonAction: MissingLessonAction;
+  renameOverrides?: Array<{ lessonId: string; treatAs: 'removeAndAdd' }>;
+}
+
+export interface RescanApplyResponse {
+  success: boolean;
+  partial: boolean;
+  modulesCreated: number;
+  modulesOrphaned: number;
+  modulesDeleted: number;
+  lessonsCreated: number;
+  lessonsRenamed: number;
+  lessonsDurationUpdated: number;
+  lessonsRemoved: number;
+  notesDeleted: number;
+  bookmarksDeleted: number;
+  errors: Array<{ stage: string; target: string; message: string }>;
+}

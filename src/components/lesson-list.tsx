@@ -35,7 +35,13 @@ export function LessonList({
   const moduleProgress = modules.map((mod) => {
     const total = mod.lessons.length;
     const completed = mod.lessons.filter((l) => l.progress?.completed).length;
-    return { total, completed, percent: total > 0 ? Math.round((completed / total) * 100) : 0 };
+    const totalDuration = mod.lessons.reduce((sum, l) => sum + (l.duration || 0), 0);
+    return {
+      total,
+      completed,
+      percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+      totalDuration,
+    };
   });
 
   // Find default open modules (current lesson's module or first incomplete)
@@ -61,8 +67,16 @@ export function LessonList({
             <div className="flex items-center gap-3 flex-1 text-left">
               <div className="flex-1">
                 <div className="font-medium">{module.title}</div>
-                <div className="text-sm text-muted-foreground">
-                  {moduleProgress[moduleIdx].completed} / {moduleProgress[moduleIdx].total} lessons
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span>
+                    {moduleProgress[moduleIdx].completed} / {moduleProgress[moduleIdx].total} lessons
+                  </span>
+                  {moduleProgress[moduleIdx].totalDuration > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {formatDuration(moduleProgress[moduleIdx].totalDuration)}
+                    </span>
+                  )}
                 </div>
               </div>
               <Progress
