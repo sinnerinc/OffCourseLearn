@@ -11,6 +11,7 @@ import {
   Edit,
   FolderOpen,
   Archive,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +37,7 @@ import { LessonList } from '@/components/lesson-list';
 import { CourseProgress } from '@/components/progress-bar';
 import { CourseDetailsSection } from '@/components/course-details-section';
 import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
+import { RescanCourseDialog } from '@/components/rescan-course-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import {
   useCourse,
@@ -76,6 +78,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [deleteConfirmTitle, setDeleteConfirmTitle] = React.useState('');
   const [showArchiveDialog, setShowArchiveDialog] = React.useState(false);
+  const [showRescanDialog, setShowRescanDialog] = React.useState(false);
   const [showEditDialog, setShowEditDialog] = React.useState(false);
   const [showProgressDialog, setShowProgressDialog] = React.useState(false);
   const [showResetConfirm, setShowResetConfirm] = React.useState(false);
@@ -337,6 +340,10 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 Edit course progress
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setShowRescanDialog(true)}>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Re-scan Course
+              </DropdownMenuItem>
               {course.status === 'archived' ? (
                 <DropdownMenuItem onClick={handleUnarchive}>
                   <Archive className="h-4 w-4 mr-2" />
@@ -591,6 +598,13 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Re-scan Course Dialog */}
+      <RescanCourseDialog
+        course={course}
+        open={showRescanDialog}
+        onOpenChange={setShowRescanDialog}
+      />
 
       {/* Archive Confirmation Dialog */}
       <Dialog open={showArchiveDialog} onOpenChange={setShowArchiveDialog}>

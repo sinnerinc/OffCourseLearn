@@ -5,7 +5,13 @@
       "Bash(npm run build:*)",
       "Bash(curl:*)",
       "Bash(npx tsc:*)",
-      "Bash(docker run:*)"
+      "Bash(docker run:*)",
+      "Bash(chmod +x *)",
+      "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 POCKETBASE_URL=http://127.0.0.1:5567 npm run dev -- -p 3100)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\);process.stdin.on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);console.log\\(JSON.stringify\\(j.items.map\\(m=>\\({id:m.id,title:m.title}\\)\\),null,2\\)\\)}\\)\")",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\);process.stdin.on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);const items=j.items.map\\(l=>\\({title:l.title,duration:l.duration}\\)\\);console.log\\(JSON.stringify\\(items,null,2\\)\\);const sum=items.reduce\\(\\(s,l\\)=>s+\\(l.duration||0\\),0\\);console.log\\('SUM seconds:',sum\\)}\\)\")",
+      "Bash(pkill -f \"next dev -p 3100\")",
+      "Bash(lsof -i :3100 -sTCP:LISTEN -t)"
     ]
   }
 }
