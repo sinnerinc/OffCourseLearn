@@ -16,7 +16,7 @@ set -euo pipefail
 
 CONTAINER="${CONTAINER:-offcourselearn-app}"
 PB_URL="${PB_URL:-http://localhost:5567}"
-EMAIL="${TEST_USER_EMAIL:-dogsol@gmail.com}"
+EMAIL="${TEST_USER_EMAIL:-username@example.com}"
 PASSWORD="${TEST_USER_PASSWORD:-HXKh2x7z%genX}"
 
 echo "Upserting PocketBase superuser inside ${CONTAINER}..."

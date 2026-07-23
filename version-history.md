@@ -1,5 +1,57 @@
 # Version History
 
+
+
+## v0.8.0 — 2026-07-23
+
+### Added
+- Possibility to re-scan the course (to add/remove lessons in the folder, update length if video changed)
+- Show total length of particular modules in Course View
+
+### Fixed
+- Visual differences in grid view in different sections of the app
+
+
+## v0.7.0 — 2026-04-03
+
+### Added
+- Improved player capabilities: play/pause on click, adjusting forward/backward time in settings, double click causes forward/backward, possibility to add bookmark when in full screen (and pause video)
+- Possibility to archive old courses
+- Possibility to rename lesson in Lesson Details
+
+### Fixed
+- Grid view in course displays 0 modules 0 lessons
+
+
+## v0.6.0 — 2026-03-28
+
+### Added
+- Disable auto-starting course on watching lesson + notification (so that you can just "preview" the course)
+- Possibility to move courses from wishlist to other courses (e.g. in case you finally buy one)
+
+### Fixed
+- Status of the lesson not displayed on lessons list
+- Only saving one tag when adding multiple on edit course page
+
+
+## v0.5.1 — 2026-03-13
+
+### Fixed
+- "Start course" button active even though course is in progress already
+- "Start course" does not mark the course as "in progress"
+- Additional notes on mkv files due to issues with playing them on iPads
+
+## v0.5.0 — 2026-03-13
+
+### Added
+- Option to auto-playing next lesson
+- Lesson marked as watched when reaching (80%) end of the video
+- Added more logging and option to set log-level in settings
+
+### Fixed
+- No redirection after login
+- Issues connecting to db through reverse proxy
+
 ## v0.4.0 — 2026-03-01
 
 ### Added
