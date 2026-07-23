@@ -11,7 +11,11 @@
       "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\);process.stdin.on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);console.log\\(JSON.stringify\\(j.items.map\\(m=>\\({id:m.id,title:m.title}\\)\\),null,2\\)\\)}\\)\")",
       "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\);process.stdin.on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);const items=j.items.map\\(l=>\\({title:l.title,duration:l.duration}\\)\\);console.log\\(JSON.stringify\\(items,null,2\\)\\);const sum=items.reduce\\(\\(s,l\\)=>s+\\(l.duration||0\\),0\\);console.log\\('SUM seconds:',sum\\)}\\)\")",
       "Bash(pkill -f \"next dev -p 3100\")",
-      "Bash(lsof -i :3100 -sTCP:LISTEN -t)"
+      "Bash(lsof -i :3100 -sTCP:LISTEN -t)",
+      "Bash(npx next *)",
+      "Bash(npm run *)",
+      "Bash(docker compose *)",
+      "Bash(./scripts/build-docker.sh)"
     ]
   }
 }
