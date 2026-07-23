@@ -46,7 +46,7 @@ export function CourseCard({
 
   return (
     <Link href={`/courses/${course.slug}`}>
-      <Card className={cn('hover:shadow-md transition-shadow cursor-pointer h-full', className)}>
+      <Card className={cn('h-full transition-colors hover:border-primary/50 cursor-pointer', className)}>
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="line-clamp-2 text-lg">{course.title}</CardTitle>
