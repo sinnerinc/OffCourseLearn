@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { getPocketBase } from '@/lib/pocketbase';
+import { getPocketBase, setRememberMeCookie, clearRememberMeCookie } from '@/lib/pocketbase';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -44,7 +44,13 @@ export default function LoginPage() {
       // Export cookie with appropriate expiry
       const cookieOptions: Record<string, unknown> = { httpOnly: false, secure: false };
       if (rememberMe) {
-        cookieOptions.expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        cookieOptions.expires = expires;
+        // Persist the chosen expiry so later auth-store changes (e.g. token
+        // refresh) don't reset the cookie back to PocketBase's default duration.
+        setRememberMeCookie(expires);
+      } else {
+        clearRememberMeCookie();
       }
       document.cookie = pb.authStore.exportToCookie(cookieOptions as Parameters<typeof pb.authStore.exportToCookie>[0]);
 

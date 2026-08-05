@@ -15,7 +15,9 @@
       "Bash(npx next *)",
       "Bash(npm run *)",
       "Bash(docker compose *)",
-      "Bash(./scripts/build-docker.sh)"
+      "Bash(./scripts/build-docker.sh)",
+      "Bash(node -e ' *)",
+      "Bash(/home/sinnerinc/Projects/OffCourseLearn/pocketbase/pocketbase --version)"
     ]
   }
 }

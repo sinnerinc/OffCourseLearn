@@ -7,7 +7,7 @@ import { BookOpen, Home, Info, Settings, Bookmark, Package, Library, ChevronDown
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { getPocketBase } from '@/lib/pocketbase';
+import { getPocketBase, clearRememberMeCookie } from '@/lib/pocketbase';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ export function Navbar() {
     pb.authStore.clear();
     // Ensure cookie is deleted
     document.cookie = 'pb_auth=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    clearRememberMeCookie();
     router.push('/login');
   };
 

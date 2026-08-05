@@ -46,6 +46,25 @@ function getPocketBaseUrl(): string {
 // Client-side singleton
 let clientInstance: PocketBase | null = null;
 
+// Sibling cookie that remembers the "remember me" expiry across auth-store
+// changes (e.g. token refresh), so the auth cookie isn't silently reset to
+// PocketBase's default token duration on every onChange. Kept as a cookie
+// (not localStorage) so it lives and dies alongside the auth cookie.
+export const REMEMBER_ME_COOKIE = 'pb_remember_until';
+
+function getCookieValue(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export function setRememberMeCookie(expires: Date) {
+  document.cookie = `${REMEMBER_ME_COOKIE}=${expires.toISOString()}; Path=/; Expires=${expires.toUTCString()}`;
+}
+
+export function clearRememberMeCookie() {
+  document.cookie = `${REMEMBER_ME_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
+}
+
 export function getPocketBase(): PocketBase {
   if (typeof window === 'undefined') {
     // Server-side: create new instance each time
@@ -73,10 +92,41 @@ export function getPocketBase(): PocketBase {
   // Load auth from localStorage if available
   clientInstance.authStore.loadFromCookie(document.cookie);
 
-  // Update cookie on auth change (secure: false for LAN HTTP access)
+  // Update cookie on auth change (secure: false for LAN HTTP access).
+  // Reuse the "remember me" expiry (if any) so token refreshes and other
+  // auth-store mutations don't silently shrink the cookie back down to
+  // PocketBase's default token duration.
   clientInstance.authStore.onChange(() => {
-    document.cookie = clientInstance!.authStore.exportToCookie({ httpOnly: false, secure: false });
+    const cookieOptions: Record<string, unknown> = { httpOnly: false, secure: false };
+    const rememberUntil = getCookieValue(REMEMBER_ME_COOKIE);
+    if (rememberUntil) {
+      const expires = new Date(rememberUntil);
+      if (expires.getTime() > Date.now()) {
+        cookieOptions.expires = expires;
+      } else {
+        clearRememberMeCookie();
+      }
+    }
+    const authStore = clientInstance!.authStore;
+    document.cookie = authStore.exportToCookie(
+      cookieOptions as Parameters<typeof authStore.exportToCookie>[0]
+    );
   });
+
+  // Renew the auth token on app load so long-lived ("remember me") sessions
+  // actually slide forward instead of expiring after the token's original
+  // server-side duration. Success flows through the onChange handler above
+  // and re-exports the cookie with a fresh token/exp.
+  if (clientInstance.authStore.isValid) {
+    clientInstance.collection('users').authRefresh().catch(() => {
+      // Token is no longer valid (expired/revoked) — clear it so the user
+      // is cleanly redirected to /login instead of being stuck with a
+      // stale session that keeps failing requests.
+      clientInstance!.authStore.clear();
+      clearRememberMeCookie();
+      window.location.href = '/login';
+    });
+  }
 
   return clientInstance;
 }
