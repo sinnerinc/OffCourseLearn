@@ -1,5 +1,16 @@
 # Version History
 
+## v0.9.0 — 2026-08-07
+
+### Added
+- Course details page now show course progress, including any notes and bookmarks
+- Bookmarks now have a place for notes
+- Pop-out notes window, useful when watching full screen on other monitor
+- Show total length of particular modules in Course View
+
+### Fixed
+- Frequent logings required, despite remember me being checked
+- Leaking keyboard commands to player despite pop-up open
 
 
 ## v0.8.0 — 2026-07-23
