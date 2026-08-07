@@ -134,19 +134,48 @@ export function useAddBookmark() {
       lessonId,
       timestamp,
       label,
+      note,
     }: {
       lessonId: string;
       timestamp: number;
       label: string;
+      note?: string;
     }) => {
       return pb.collection(Collections.BOOKMARKS).create<Bookmark>({
         lesson: lessonId,
         timestamp,
         label,
+        note,
       });
     },
     onSuccess: (_, { lessonId, timestamp, label }) => {
       logger.info('WATCH', `Bookmark added: "${label}" at ${timestamp}s (lesson: ${lessonId})`);
+      queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
+    },
+  });
+}
+
+// Update bookmark (label and/or note)
+export function useUpdateBookmark() {
+  const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      bookmarkId,
+      lessonId,
+      label,
+      note,
+    }: {
+      bookmarkId: string;
+      lessonId: string;
+      label: string;
+      note?: string;
+    }) => {
+      return pb.collection(Collections.BOOKMARKS).update<Bookmark>(bookmarkId, { label, note });
+    },
+    onSuccess: (_, { lessonId, bookmarkId }) => {
+      logger.info('WATCH', `Bookmark updated: ${bookmarkId} (lesson: ${lessonId})`);
       queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
     },
   });
@@ -172,6 +201,60 @@ export function useDeleteBookmark() {
       logger.info('WATCH', `Bookmark deleted: ${bookmarkId} (lesson: ${lessonId})`);
       queryClient.invalidateQueries({ queryKey: bookmarkKeys.lesson(lessonId) });
     },
+  });
+}
+
+// Fetch notes + bookmarks for a set of lessons in one batch (used for the course-level progress overview)
+export interface LessonNotesAndBookmarks {
+  note: Note | null;
+  bookmarks: Bookmark[];
+}
+
+export function useLessonsNotesAndBookmarks(lessonIds: string[]) {
+  const pb = getPocketBase();
+  const sortedIds = [...lessonIds].sort();
+
+  return useQuery({
+    queryKey: ['lessons-notes-bookmarks', sortedIds],
+    queryFn: async () => {
+      const chunkSize = 20;
+      const chunks: string[][] = [];
+      for (let i = 0; i < sortedIds.length; i += chunkSize) {
+        chunks.push(sortedIds.slice(i, i + chunkSize));
+      }
+
+      const [notesChunks, bookmarksChunks] = await Promise.all([
+        Promise.all(
+          chunks.map((chunk) => {
+            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
+            return pb.collection(Collections.NOTES).getFullList<Note>({ filter, requestKey: null } as any);
+          })
+        ),
+        Promise.all(
+          chunks.map((chunk) => {
+            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
+            return pb.collection(Collections.BOOKMARKS).getFullList<Bookmark>({
+              filter,
+              sort: 'timestamp',
+              requestKey: null,
+            } as any);
+          })
+        ),
+      ]);
+
+      const notes = notesChunks.flat();
+      const bookmarks = bookmarksChunks.flat();
+
+      const result: Record<string, LessonNotesAndBookmarks> = {};
+      for (const lessonId of sortedIds) {
+        result[lessonId] = {
+          note: notes.find((n) => n.lesson === lessonId) || null,
+          bookmarks: bookmarks.filter((b) => b.lesson === lessonId),
+        };
+      }
+      return result;
+    },
+    enabled: sortedIds.length > 0,
   });
 }
 

@@ -12,6 +12,8 @@ import {
   FolderOpen,
   Archive,
   RefreshCw,
+  ChevronsUpDown,
+  ChevronsDownUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,8 +36,8 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { LessonList } from '@/components/lesson-list';
-import { CourseProgress } from '@/components/progress-bar';
 import { CourseDetailsSection } from '@/components/course-details-section';
+import { CourseProgressNotesSection } from '@/components/course-progress-notes';
 import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
 import { RescanCourseDialog } from '@/components/rescan-course-dialog';
 import { useToast } from '@/components/ui/use-toast';
@@ -47,6 +49,7 @@ import {
   useUpdateCourse,
   useResetCourseProgress,
   useCourseNotesAndBookmarks,
+  useLessonsNotesAndBookmarks,
 } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -84,6 +87,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const [showResetConfirm, setShowResetConfirm] = React.useState(false);
   const [editTitle, setEditTitle] = React.useState('');
   const [editDetails, setEditDetails] = React.useState<CourseDetailsFormValue>(emptyCourseDetailsForm());
+  const [openContentModules, setOpenContentModules] = React.useState<string[] | undefined>(undefined);
 
   const { data: course, isLoading: courseLoading } = useCourse(courseSlug);
   const { data: modules, isLoading: modulesLoading } = useCourseModules(course?.id || '');
@@ -95,6 +99,18 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
     course?.id || '',
     showDeleteDialog
   );
+
+  const allLessonIds = React.useMemo(
+    () => (modules || []).flatMap((mod: ModuleWithLessons) => (mod.lessons || []).map((l) => l.id)),
+    [modules]
+  );
+  const { data: notesByLesson, isLoading: notesByLessonLoading } =
+    useLessonsNotesAndBookmarks(allLessonIds);
+
+  const allContentModuleIds = React.useMemo(() => (modules || []).map((mod) => mod.id), [modules]);
+  const allContentExpanded =
+    allContentModuleIds.length > 0 &&
+    allContentModuleIds.every((id) => (openContentModules || []).includes(id));
 
   const handleOpenEdit = () => {
     if (!course) return;
@@ -371,22 +387,42 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
       {/* Course Details Section (collapsible) */}
       <CourseDetailsSection course={course} />
 
-      {/* Progress */}
-      {progressData && (
-        <Card>
-          <CardContent className="pt-6">
-            <CourseProgress
-              completed={progressData.completedLessons}
-              total={progressData.totalLessons}
-            />
-          </CardContent>
-        </Card>
+      {/* My Progress: progress bar + notes & bookmarks overview */}
+      {modules && modules.length > 0 && progressData && (
+        <CourseProgressNotesSection
+          modules={modules}
+          notesByLesson={notesByLesson || {}}
+          isLoading={notesByLessonLoading}
+          completedLessons={progressData.completedLessons}
+          totalLessons={progressData.totalLessons}
+        />
       )}
 
       {/* Modules and Lessons */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>Course Content</CardTitle>
+          {modules && modules.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setOpenContentModules(allContentExpanded ? [] : allContentModuleIds)
+              }
+            >
+              {allContentExpanded ? (
+                <>
+                  <ChevronsDownUp className="h-4 w-4 mr-1" />
+                  Collapse All
+                </>
+              ) : (
+                <>
+                  <ChevronsUpDown className="h-4 w-4 mr-1" />
+                  Expand All
+                </>
+              )}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {modulesLoading ? (
@@ -411,6 +447,8 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 })) || [],
               }))}
               courseSlug={courseSlug}
+              openModules={openContentModules}
+              onOpenModulesChange={setOpenContentModules}
             />
           ) : (
             <p className="text-muted-foreground text-center py-8">

@@ -25,7 +25,13 @@
       "Bash(pkill -f \"next dev\")",
       "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 POCKETBASE_URL=http://127.0.0.1:5567 nohup npm run dev)",
       "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 POCKETBASE_URL=http://127.0.0.1:5567 npm run dev)",
-      "Bash(echo \"started pid $!\")"
+      "Bash(echo \"started pid $!\")",
+      "Bash(docker restart *)",
+      "Bash(git -C /home/sinnerinc/Projects/OffCourseLearn check-ignore .env)",
+      "Bash(xargs -I{} sh -c 'echo ==={}===; cat {}')",
+      "Bash(docker cp *)",
+      "Bash(docker exec *)",
+      "Bash(node *)"
     ]
   }
 }

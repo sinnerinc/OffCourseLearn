@@ -90,6 +90,7 @@ export interface Bookmark extends RecordModel {
   user?: string;
   timestamp: number;
   label: string;
+  note?: string;
   expand?: {
     lesson?: Lesson;
   };

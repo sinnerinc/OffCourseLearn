@@ -28,6 +28,8 @@ interface LessonListProps {
   courseSlug: string;
   currentLessonSlug?: string;
   className?: string;
+  openModules?: string[];
+  onOpenModulesChange?: (value: string[]) => void;
 }
 
 function ModuleProgressBar({
@@ -67,6 +69,8 @@ export function LessonList({
   courseSlug,
   currentLessonSlug,
   className,
+  openModules,
+  onOpenModulesChange,
 }: LessonListProps) {
   // Calculate progress for each module
   const moduleProgress = modules.map((mod) => {
@@ -87,21 +91,27 @@ export function LessonList({
   });
 
   // Find default open modules (current lesson's module or first incomplete)
-  const defaultOpenModules = modules
-    .filter((mod, idx) => {
-      if (currentLessonSlug) {
-        return mod.lessons.some((l) => l.slug === currentLessonSlug);
-      }
-      return moduleProgress[idx].percent < 100;
-    })
-    .map((mod) => mod.id)
-    .slice(0, 1);
+  const [internalOpenModules, setInternalOpenModules] = React.useState<string[]>(() =>
+    modules
+      .filter((mod, idx) => {
+        if (currentLessonSlug) {
+          return mod.lessons.some((l) => l.slug === currentLessonSlug);
+        }
+        return moduleProgress[idx].percent < 100;
+      })
+      .map((mod) => mod.id)
+      .slice(0, 1)
+  );
+
+  const openValue = openModules ?? internalOpenModules;
+  const handleOpenChange = onOpenModulesChange ?? setInternalOpenModules;
 
   return (
     <TooltipProvider>
       <Accordion
         type="multiple"
-        defaultValue={defaultOpenModules}
+        value={openValue}
+        onValueChange={handleOpenChange}
         className={cn('w-full', className)}
       >
         {modules.map((module, moduleIdx) => (

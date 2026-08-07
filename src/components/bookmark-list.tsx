@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Bookmark, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, Plus, Trash2, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDuration, cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ import type { Bookmark as BookmarkType } from '@/types';
 interface BookmarkListProps {
   bookmarks: BookmarkType[];
   onAddBookmark: () => void;
+  onEdit: (bookmark: BookmarkType) => void;
   onDelete: (bookmarkId: string) => void;
   onSeek: (timestamp: number) => void;
   className?: string;
@@ -18,6 +19,7 @@ interface BookmarkListProps {
 export function BookmarkList({
   bookmarks,
   onAddBookmark,
+  onEdit,
   onDelete,
   onSeek,
   className,
@@ -48,7 +50,7 @@ export function BookmarkList({
             {sortedBookmarks.map((bookmark) => (
               <div
                 key={bookmark.id}
-                className="flex items-center gap-2 p-2 rounded-md hover:bg-muted group"
+                className="flex items-start gap-2 p-2 rounded-md hover:bg-muted group"
               >
                 <Button
                   variant="ghost"
@@ -59,17 +61,29 @@ export function BookmarkList({
                   {formatDuration(bookmark.timestamp)}
                 </Button>
 
-                <span
-                  className="flex-1 text-sm truncate cursor-pointer hover:text-primary"
+                <div
+                  className="flex-1 min-w-0 cursor-pointer"
                   onClick={() => onSeek(bookmark.timestamp)}
                 >
-                  {bookmark.label}
-                </span>
+                  <div className="text-sm truncate hover:text-primary">{bookmark.label}</div>
+                  {bookmark.note && (
+                    <div className="text-xs text-muted-foreground truncate">{bookmark.note}</div>
+                  )}
+                </div>
 
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
+                  className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                  onClick={() => onEdit(bookmark)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
                   onClick={() => onDelete(bookmark.id)}
                 >
                   <Trash2 className="h-4 w-4" />

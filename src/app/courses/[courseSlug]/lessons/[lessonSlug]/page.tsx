@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import {
   Dialog,
@@ -54,6 +55,7 @@ import {
   useMarkLessonComplete,
   useUpdateNote,
   useAddBookmark,
+  useUpdateBookmark,
   useDeleteBookmark,
   useCourseModules,
   useCourseProgress,
@@ -65,7 +67,7 @@ import {
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
 import { formatDuration } from '@/lib/utils';
-import type { ModuleWithLessons, LessonWithProgress, Progress } from '@/types';
+import type { ModuleWithLessons, LessonWithProgress, Progress, Bookmark } from '@/types';
 
 interface LessonPageProps {
   params: Promise<{ courseSlug: string; lessonSlug: string }>;
@@ -89,6 +91,8 @@ export default function LessonPage({ params }: LessonPageProps) {
   const [bookmarkDialogOpen, setBookmarkDialogOpen] = useState(false);
   const [bookmarkTimestamp, setBookmarkTimestamp] = useState(0);
   const [bookmarkLabel, setBookmarkLabel] = useState('');
+  const [bookmarkNote, setBookmarkNote] = useState('');
+  const [editingBookmarkId, setEditingBookmarkId] = useState<string | null>(null);
 
   const { data: course } = useCourse(courseSlug);
   const { data: lesson, isLoading: lessonLoading } = useLesson(lessonSlug, course?.id || '');
@@ -111,6 +115,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const markComplete = useMarkLessonComplete();
   const updateNote = useUpdateNote();
   const addBookmark = useAddBookmark();
+  const updateBookmark = useUpdateBookmark();
   const deleteBookmark = useDeleteBookmark();
   const updateCourseStatus = useUpdateCourseStatus();
   const { settings, setAutoMarkWatched, setAutoPlayNext } = useWatchSettings();
@@ -304,19 +309,50 @@ export default function LessonPage({ params }: LessonPageProps) {
 
   // Handle bookmark add
   const handleAddBookmark = useCallback(
-    (timestamp: number, label: string) => {
+    (timestamp: number, label: string, note: string) => {
       addBookmark.mutate(
-        { lessonId, timestamp, label },
+        { lessonId, timestamp, label, note: note || undefined },
         {
           onSuccess: () => {
             toast({
               title: 'Bookmark added',
             });
           },
+          onError: () => {
+            toast({
+              title: 'Error',
+              description: 'Failed to add bookmark.',
+              variant: 'destructive',
+            });
+          },
         }
       );
     },
     [lessonId, addBookmark, toast]
+  );
+
+  // Handle bookmark update (label/note)
+  const handleUpdateBookmark = useCallback(
+    (bookmarkId: string, label: string, note: string) => {
+      updateBookmark.mutate(
+        { bookmarkId, lessonId, label, note: note || undefined },
+        {
+          onSuccess: () => {
+            toast({
+              title: 'Bookmark updated',
+            });
+          },
+          onError: () => {
+            toast({
+              title: 'Error',
+              description: 'Failed to update bookmark.',
+              variant: 'destructive',
+            });
+          },
+        }
+      );
+    },
+    [lessonId, updateBookmark, toast]
   );
 
   // Handle bookmark delete
@@ -346,6 +382,8 @@ export default function LessonPage({ params }: LessonPageProps) {
     // Capture the current time at the moment the button is clicked
     setBookmarkTimestamp(videoTimeRef.current);
     setBookmarkLabel('');
+    setBookmarkNote('');
+    setEditingBookmarkId(null);
 
     // Exit fullscreen if active (dialog portals to document.body, invisible in fullscreen)
     if (document.fullscreenElement) {
@@ -359,6 +397,23 @@ export default function LessonPage({ params }: LessonPageProps) {
     setBookmarkDialogOpen(true);
   }, [settings.pauseOnBookmark]);
 
+  // Handle bookmark edit dialog open — prefill from the existing bookmark
+  const handleBookmarkEditOpen = useCallback(
+    async (bookmark: Bookmark) => {
+      setBookmarkTimestamp(bookmark.timestamp);
+      setBookmarkLabel(bookmark.label);
+      setBookmarkNote(bookmark.note || '');
+      setEditingBookmarkId(bookmark.id);
+
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
+
+      setBookmarkDialogOpen(true);
+    },
+    []
+  );
+
   // Handle bookmark dialog close — resume if we paused it
   const handleBookmarkDialogClose = useCallback((open: boolean) => {
     setBookmarkDialogOpen(open);
@@ -368,12 +423,24 @@ export default function LessonPage({ params }: LessonPageProps) {
     }
   }, [settings.pauseOnBookmark]);
 
-  // Submit add-bookmark from the page-level dialog
+  // Submit add/edit-bookmark from the page-level dialog
   const handleBookmarkSubmit = useCallback(() => {
     if (!bookmarkLabel.trim()) return;
-    handleAddBookmark(bookmarkTimestamp, bookmarkLabel.trim());
+    if (editingBookmarkId) {
+      handleUpdateBookmark(editingBookmarkId, bookmarkLabel.trim(), bookmarkNote.trim());
+    } else {
+      handleAddBookmark(bookmarkTimestamp, bookmarkLabel.trim(), bookmarkNote.trim());
+    }
     handleBookmarkDialogClose(false);
-  }, [bookmarkLabel, bookmarkTimestamp, handleAddBookmark, handleBookmarkDialogClose]);
+  }, [
+    bookmarkLabel,
+    bookmarkNote,
+    bookmarkTimestamp,
+    editingBookmarkId,
+    handleAddBookmark,
+    handleUpdateBookmark,
+    handleBookmarkDialogClose,
+  ]);
 
   // Handle seek from bookmark
   const [seekTo, setSeekTo] = useState<number | null>(null);
@@ -564,6 +631,7 @@ export default function LessonPage({ params }: LessonPageProps) {
                     <BookmarkList
                       bookmarks={bookmarks || []}
                       onAddBookmark={handleBookmarkDialogOpen}
+                      onEdit={handleBookmarkEditOpen}
                       onDelete={handleDeleteBookmark}
                       onSeek={handleSeek}
                     />
@@ -603,11 +671,11 @@ export default function LessonPage({ params }: LessonPageProps) {
         </div>
       </div>
 
-      {/* Add Bookmark dialog — always rendered at page level so it works regardless of active tab */}
+      {/* Add/Edit Bookmark dialog — always rendered at page level so it works regardless of active tab */}
       <Dialog open={bookmarkDialogOpen} onOpenChange={handleBookmarkDialogClose}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Bookmark</DialogTitle>
+            <DialogTitle>{editingBookmarkId ? 'Edit Bookmark' : 'Add Bookmark'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -627,13 +695,29 @@ export default function LessonPage({ params }: LessonPageProps) {
                 autoFocus
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="bookmark-note">Note (optional)</Label>
+              <Textarea
+                id="bookmark-note"
+                value={bookmarkNote}
+                onChange={(e) => setBookmarkNote(e.target.value)}
+                placeholder="Add details for this bookmark..."
+                className="min-h-[100px] resize-y"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    handleBookmarkSubmit();
+                  }
+                }}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => handleBookmarkDialogClose(false)}>
               Cancel
             </Button>
             <Button onClick={handleBookmarkSubmit} disabled={!bookmarkLabel.trim()}>
-              Add Bookmark
+              {editingBookmarkId ? 'Save Changes' : 'Add Bookmark'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -65,6 +65,17 @@ export function MarkdownEditor({
     [onChange, autoSave, debouncedSave]
   );
 
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        debouncedSave.cancel();
+        onSave?.();
+      }
+    },
+    [onSave, debouncedSave]
+  );
+
   // Insert markdown formatting
   const insertFormatting = useCallback(
     (prefix: string, suffix: string = prefix) => {
@@ -157,6 +168,7 @@ export function MarkdownEditor({
                 size="sm"
                 onClick={onSave}
                 className="h-8"
+                title="Save (Ctrl+Enter)"
               >
                 <Save className="h-4 w-4 mr-1" />
                 Save
@@ -170,6 +182,7 @@ export function MarkdownEditor({
             ref={textareaRef}
             value={value}
             onChange={handleChange}
+            onKeyDown={handleKeyDown}
             placeholder={placeholder}
             className="min-h-[200px] border-0 rounded-none focus-visible:ring-0 resize-y"
           />

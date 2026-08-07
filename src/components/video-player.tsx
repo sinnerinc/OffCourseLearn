@@ -289,6 +289,13 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
         return;
       }
 
+      // Ignore shortcuts while any modal dialog is open — covers the brief
+      // window where a dialog has mounted but focus hasn't reached its
+      // input yet, so keystrokes still land on document.body.
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+
       switch (e.key) {
         case ' ':
         case 'k':
