@@ -2,14 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Play, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { CheckCircle2, Circle, Clock } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
   Tooltip,
@@ -190,12 +189,6 @@ export function LessonList({
                             <Clock className="h-3 w-3" />
                             {formatDuration(lesson.duration)}
                           </div>
-                        )}
-
-                        {isCurrent && (
-                          <Button size="sm" variant="ghost" className="shrink-0">
-                            <Play className="h-4 w-4" />
-                          </Button>
                         )}
                       </div>
                     </Link>
