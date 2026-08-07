@@ -34,6 +34,11 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
 
+  // Popped-out notes windows are small, focused popups — skip the app chrome
+  if (pathname.endsWith('/notes') && pathname.includes('/lessons/')) {
+    return null;
+  }
+
   const handleLogout = () => {
     const pb = getPocketBase();
     pb.authStore.clear();

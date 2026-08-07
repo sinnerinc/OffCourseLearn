@@ -17,7 +17,15 @@
       "Bash(docker compose *)",
       "Bash(./scripts/build-docker.sh)",
       "Bash(node -e ' *)",
-      "Bash(/home/sinnerinc/Projects/OffCourseLearn/pocketbase/pocketbase --version)"
+      "Bash(/home/sinnerinc/Projects/OffCourseLearn/pocketbase/pocketbase --version)",
+      "Bash(npx eslint *)",
+      "Bash(python3 -m json.tool)",
+      "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 nohup npm run dev)",
+      "Bash(disown)",
+      "Bash(pkill -f \"next dev\")",
+      "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 POCKETBASE_URL=http://127.0.0.1:5567 nohup npm run dev)",
+      "Bash(NEXT_PUBLIC_POCKETBASE_URL=http://127.0.0.1:5567 POCKETBASE_URL=http://127.0.0.1:5567 npm run dev)",
+      "Bash(echo \"started pid $!\")"
     ]
   }
 }

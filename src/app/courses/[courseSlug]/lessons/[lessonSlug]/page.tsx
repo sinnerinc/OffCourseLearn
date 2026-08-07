@@ -292,6 +292,16 @@ export default function LessonPage({ params }: LessonPageProps) {
     );
   }, [lessonId, noteContent, updateNote, toast]);
 
+  // Pop notes out into a separate window (handy for taking notes while
+  // the video is full screen on another monitor)
+  const handleNotePopOut = useCallback(() => {
+    window.open(
+      `/courses/${courseSlug}/lessons/${lessonSlug}/notes`,
+      `notes-${lessonId}`,
+      'width=480,height=720,resizable=yes,scrollbars=yes'
+    );
+  }, [courseSlug, lessonSlug, lessonId]);
+
   // Handle bookmark add
   const handleAddBookmark = useCallback(
     (timestamp: number, label: string) => {
@@ -543,6 +553,7 @@ export default function LessonPage({ params }: LessonPageProps) {
                   value={noteContent}
                   onChange={setNoteContent}
                   onSave={handleNoteSave}
+                  onPopOut={handleNotePopOut}
                   placeholder="Take notes for this lesson..."
                 />
               </TabsContent>

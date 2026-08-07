@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Bold, Italic, List, ListOrdered, Code, Link2, Save } from 'lucide-react';
+import { Bold, Italic, List, ListOrdered, Code, Link2, Save, PictureInPicture2 } from 'lucide-react';
 import { cn, debounce } from '@/lib/utils';
 
 interface MarkdownEditorProps {
@@ -17,6 +17,7 @@ interface MarkdownEditorProps {
   className?: string;
   autoSave?: boolean;
   autoSaveDelay?: number;
+  onPopOut?: () => void;
 }
 
 export function MarkdownEditor({
@@ -27,6 +28,7 @@ export function MarkdownEditor({
   className,
   autoSave = true,
   autoSaveDelay = 2000,
+  onPopOut,
 }: MarkdownEditorProps) {
   const [activeTab, setActiveTab] = useState<string>('write');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -108,14 +110,28 @@ export function MarkdownEditor({
     <div className={cn('border rounded-md', className)}>
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="flex items-center justify-between border-b px-2">
-          <TabsList className="h-10 bg-transparent">
-            <TabsTrigger value="write" className="data-[state=active]:bg-muted">
-              Write
-            </TabsTrigger>
-            <TabsTrigger value="preview" className="data-[state=active]:bg-muted">
-              Preview
-            </TabsTrigger>
-          </TabsList>
+          <div className="flex items-center gap-1">
+            <TabsList className="h-10 bg-transparent">
+              <TabsTrigger value="write" className="data-[state=active]:bg-muted">
+                Write
+              </TabsTrigger>
+              <TabsTrigger value="preview" className="data-[state=active]:bg-muted">
+                Preview
+              </TabsTrigger>
+            </TabsList>
+
+            {onPopOut && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onPopOut}
+                title="Pop out notes into a separate window"
+              >
+                <PictureInPicture2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1">
             {activeTab === 'write' && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
@@ -16,9 +17,40 @@ export const bookmarkKeys = {
   lesson: (lessonId: string) => [...bookmarkKeys.all, 'lesson', lessonId] as const,
 };
 
+// Broadcasts note saves across browser tabs/windows (e.g. a lesson tab and
+// its "popped out" notes window) so both stay in sync without polling.
+const NOTES_SYNC_CHANNEL = 'offcourselearn:notes-sync';
+let notesChannel: BroadcastChannel | null = null;
+
+function getNotesChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+  if (!notesChannel) {
+    notesChannel = new BroadcastChannel(NOTES_SYNC_CHANNEL);
+  }
+  return notesChannel;
+}
+
 // Fetch note for a lesson
 export function useLessonNote(lessonId: string) {
   const pb = getPocketBase();
+  const queryClient = useQueryClient();
+
+  // Refetch if another tab/window (e.g. a popped-out notes window) saves this lesson's note
+  useEffect(() => {
+    const channel = getNotesChannel();
+    if (!channel || !lessonId) return;
+
+    const handleMessage = (event: MessageEvent<{ lessonId: string }>) => {
+      if (event.data?.lessonId === lessonId) {
+        queryClient.invalidateQueries({ queryKey: noteKeys.lesson(lessonId) });
+      }
+    };
+
+    channel.addEventListener('message', handleMessage);
+    return () => channel.removeEventListener('message', handleMessage);
+  }, [lessonId, queryClient]);
 
   return useQuery({
     queryKey: noteKeys.lesson(lessonId),
@@ -71,6 +103,7 @@ export function useUpdateNote() {
     },
     onSuccess: (_, { lessonId }) => {
       queryClient.invalidateQueries({ queryKey: noteKeys.lesson(lessonId) });
+      getNotesChannel()?.postMessage({ lessonId });
     },
   });
 }
