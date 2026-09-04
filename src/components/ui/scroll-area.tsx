@@ -14,7 +14,10 @@ const ScrollArea = React.forwardRef<
     className={cn('relative overflow-hidden', className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    {/* Radix gives the viewport's inner wrapper `display: table` inline, which
+        lets it grow past the viewport and defeats `truncate` on children.
+        Forcing `block` makes widths resolve against the viewport instead. */}
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] [&>div]:!block">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />

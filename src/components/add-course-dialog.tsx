@@ -111,7 +111,7 @@ function InlineEdit({
     <span
       className={cn('flex-1 min-w-0 text-sm cursor-pointer hover:text-primary truncate', className)}
       onClick={() => setEditing(true)}
-      title="Click to edit"
+      title={value}
     >
       {value}
     </span>
@@ -482,8 +482,11 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     const segments = relative.split('/').filter(Boolean);
 
     return (
-      <div className="flex items-center gap-1 text-sm text-muted-foreground flex-wrap mb-3">
-        <button className="hover:text-foreground font-medium" onClick={() => handleNavigate(basePath)}>
+      <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground flex-wrap mb-3">
+        <button
+          className="hover:text-foreground font-medium shrink-0"
+          onClick={() => handleNavigate(basePath)}
+        >
           / courses
         </button>
         {segments.map((seg, i) => {
@@ -491,8 +494,12 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           return (
             <React.Fragment key={segPath}>
               {/* <ChevronRight className="h-3 w-3 shrink-0" />  */}
-              <div className="gtext-muted-foreground"> / </div>
-              <button className="hover:text-foreground" onClick={() => handleNavigate(segPath)}>
+              <div className="gtext-muted-foreground shrink-0"> / </div>
+              <button
+                className="hover:text-foreground max-w-[16rem] truncate"
+                title={seg}
+                onClick={() => handleNavigate(segPath)}
+              >
                 {seg}
               </button>
             </React.Fragment>
@@ -524,7 +531,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
         </Button>
       )}
 
-      <ScrollArea className="max-h-[60vh] pr-2">
+      <ScrollArea className="max-h-[60vh] min-w-0 pr-2">
         {browseLoading ? (
           <div className="space-y-2">
             {[...Array(5)].map((_, i) => (
@@ -543,8 +550,10 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
                 className="flex items-center gap-2 px-2 py-2 rounded-md hover:bg-muted/50 group"
               >
                 <FolderOpen className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="flex-1 text-sm font-medium truncate">{entry.name}</span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                <span className="flex-1 min-w-0 text-sm font-medium truncate" title={entry.name}>
+                  {entry.name}
+                </span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
                   {entry.subfolderCount > 0 && `${entry.subfolderCount} folders`}
                   {entry.subfolderCount > 0 && entry.videoCount > 0 && ' · '}
                   {entry.videoCount > 0 && `${entry.videoCount} videos`}
@@ -553,7 +562,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs"
+                    className="h-7 px-2 text-xs shrink-0"
                     onClick={() => handleNavigate(entry.path)}
                   >
                     Browse
@@ -562,7 +571,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
                 )}
                 <Button
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 px-2 text-xs shrink-0"
                   onClick={() => handleSelectFolder(entry.path)}
                 >
                   Add as Course

@@ -1,4 +1,13 @@
-# Version History
+# CHANGELOG
+
+## v0.10.0 — 2026-xxxx
+
+### Added
+- ...
+### Fixed
+- ...
+
+
 
 ## v0.9.0 — 2026-08-07
 
@@ -11,7 +20,7 @@
 ### Fixed
 - Frequent logings required, despite remember me being checked
 - Leaking keyboard commands to player despite pop-up open
-
+np
 
 ## v0.8.0 — 2026-07-23
 

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTags, useCreateTag } from '@/lib/hooks/use-courses';
+import { useScrollLockEscape } from '@/lib/hooks/use-scroll-lock-escape';
 import { cn } from '@/lib/utils';
 import type { Tag } from '@/types';
 
@@ -30,6 +31,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
   const [input, setInput] = useState('');
   const { data: allTags = [] } = useTags();
   const createTag = useCreateTag();
+  const listRef = useScrollLockEscape<HTMLDivElement>();
 
   const filtered = allTags.filter((t: Tag) =>
     t.name.toLowerCase().includes(input.toLowerCase())
@@ -54,6 +56,26 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
     } catch {
       // ignore
     }
+  };
+
+  // Enter picks the only remaining match, or creates the tag when nothing matches.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const name = input.trim();
+    if (!name) return;
+
+    const target =
+      allTags.find((t: Tag) => t.name.toLowerCase() === name.toLowerCase()) ??
+      (filtered.length === 1 ? filtered[0] : null);
+
+    if (target) {
+      if (!safeValue.includes(target.id)) onChange([...safeValue, target.id]);
+      setInput('');
+      return;
+    }
+
+    if (filtered.length === 0 && !createTag.isPending) void handleCreate();
   };
 
   const selectedTags = allTags.filter((t: Tag) => safeValue.includes(t.id));
@@ -100,10 +122,11 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
             placeholder="Search or create tag…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
             className="mb-2 h-8"
             autoFocus
           />
-          <div className="max-h-48 overflow-y-auto space-y-0.5">
+          <div ref={listRef} className="max-h-48 overflow-y-auto overscroll-contain space-y-0.5">
             {filtered.map((tag: Tag) => (
               <button
                 key={tag.id}
@@ -118,7 +141,7 @@ export function TagsCombobox({ value, onChange }: TagsComboboxProps) {
                   className="h-2.5 w-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: tag.color }}
                 />
-                <span className="flex-1 truncate">{tag.name}</span>
+                <span className="flex-1 min-w-0 truncate" title={tag.name}>{tag.name}</span>
                 {safeValue.includes(tag.id) && (
                   <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                 )}
