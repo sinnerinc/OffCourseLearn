@@ -8,7 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import packageJson from '../../../package.json';
 
 async function getVersionHistory(): Promise<string> {
-  const filePath = path.join(process.cwd(), 'version-history.md');
+  const filePath = path.join(process.cwd(), 'CHANGELOG.md');
   const content = await fs.readFile(filePath, 'utf8');
   return content;
 }

@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, Home, Info, Settings, Bookmark, Package, Library, ChevronDown, LogOut } from 'lucide-react';
+import { BookOpen, Home, Info, Settings, Bookmark, Package, Library, ChevronDown, LogOut, Activity } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -133,6 +133,16 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center space-x-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            asChild
+            className={pathname.startsWith('/activity') ? 'text-foreground' : 'text-foreground/60'}
+          >
+            <Link href="/activity" title="Activity">
+              <Activity className="h-4 w-4" />
+            </Link>
+          </Button>
           <ThemeToggle />
           <Button
             variant="ghost"

@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useWatchSettings } from '@/lib/hooks';
+import { useWatchSettings, useActivitySettings } from '@/lib/hooks';
 import {
   Select,
   SelectContent,
@@ -38,7 +38,7 @@ import {
 import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '@/lib/hooks';
 import type { Source, Currency, Tag } from '@/types';
 
-const ALL_SECTIONS = ['appearance', 'watching', 'sources', 'tags', 'currencies', 'developer'];
+const ALL_SECTIONS = ['appearance', 'watching', 'activity', 'sources', 'tags', 'currencies', 'developer'];
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -119,6 +119,21 @@ export default function SettingsPage() {
           <AccordionContent>
             <CardContent className="pt-2 pb-4">
               <WatchingSection />
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Activity */}
+        <AccordionItem value="activity" className="border rounded-lg overflow-hidden">
+          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
+            <div className="text-left">
+              <p className="font-semibold">Activity Tracker</p>
+              <CardDescription>Configure the colour thresholds for the activity heatmap</CardDescription>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <CardContent className="pt-2 pb-4">
+              <ActivitySection />
             </CardContent>
           </AccordionContent>
         </AccordionItem>
@@ -263,6 +278,59 @@ function WatchingSection() {
         <div>
           <Label htmlFor="pauseOnBookmark" className="cursor-pointer">Pause when adding a bookmark</Label>
           <p className="text-sm text-muted-foreground">Automatically pause playback when the add-bookmark dialog opens, and resume when it closes</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Activity Section ───────────────────────────────────────────────────────────
+
+function ActivitySection() {
+  const { settings, setLightMaxMinutes, setMediumMaxMinutes } = useActivitySettings();
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <Label htmlFor="lightMaxMinutes" className="cursor-pointer">Light green under</Label>
+          <p className="text-sm text-muted-foreground">Days below this many minutes show as light green</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="lightMaxMinutes"
+            type="number"
+            min={1}
+            max={settings.mediumMaxMinutes}
+            value={settings.lightMaxMinutes}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!isNaN(v)) setLightMaxMinutes(v);
+            }}
+            className="w-20 text-right"
+          />
+          <span className="text-sm text-muted-foreground">min</span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div>
+          <Label htmlFor="mediumMaxMinutes" className="cursor-pointer">Dark green at or above</Label>
+          <p className="text-sm text-muted-foreground">Days at or above this many minutes show as dark green (medium green in between)</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="mediumMaxMinutes"
+            type="number"
+            min={settings.lightMaxMinutes}
+            value={settings.mediumMaxMinutes}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!isNaN(v)) setMediumMaxMinutes(v);
+            }}
+            className="w-20 text-right"
+          />
+          <span className="text-sm text-muted-foreground">min</span>
         </div>
       </div>
     </div>

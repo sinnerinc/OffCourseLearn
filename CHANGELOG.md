@@ -1,11 +1,12 @@
 # CHANGELOG
 
-## v0.10.0 — 2026-xxxx
+## v0.10.0 — 2026-09-04
 
 ### Added
-- ...
+- Activity tracker feature (preview)
+
 ### Fixed
-- ...
+- Fixed/improved handling tags and sources (couldn't scroll, create new with enter)
 
 
 

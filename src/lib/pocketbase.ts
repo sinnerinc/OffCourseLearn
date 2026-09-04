@@ -149,6 +149,7 @@ export const Collections = {
   SOURCES: 'sources',
   CURRENCIES: 'currencies',
   OTHER_COURSES: 'other_courses',
+  ACTIVITY: 'activity',
 } as const;
 
 export type CollectionName = typeof Collections[keyof typeof Collections];

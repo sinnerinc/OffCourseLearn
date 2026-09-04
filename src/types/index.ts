@@ -76,6 +76,15 @@ export interface Progress extends RecordModel {
   };
 }
 
+export interface Activity extends RecordModel {
+  course: string;
+  date: string;
+  seconds: number;
+  expand?: {
+    course?: Course;
+  };
+}
+
 export interface Note extends RecordModel {
   lesson: string;
   user?: string;

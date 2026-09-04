@@ -38,6 +38,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { LessonList } from '@/components/lesson-list';
 import { CourseDetailsSection } from '@/components/course-details-section';
 import { CourseProgressNotesSection } from '@/components/course-progress-notes';
+import { CourseActivitySection } from '@/components/course-activity-section';
 import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
 import { RescanCourseDialog } from '@/components/rescan-course-dialog';
 import { useToast } from '@/components/ui/use-toast';
@@ -457,6 +458,9 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Activity heatmap (collapsible) */}
+      <CourseActivitySection courseId={course.id} />
 
       {/* Edit Course Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>

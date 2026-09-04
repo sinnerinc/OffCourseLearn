@@ -25,13 +25,13 @@ npm run dev         # Starts Next.js on http://localhost:3000
 
 ## Docker Deployment
 
-```bash
-# Build Docker images (both PocketBase + App)
-npm run docker:build:all
+OffCourseLearn ships as a single unified image containing both the Next.js app and PocketBase (started/supervised by `docker-entrypoint.sh`); PocketBase is reached through the app at `/pb`, not exposed on a separate port by default.
 
-# Or build individually
-npm run docker:build:pocketbase  # Custom PocketBase with migrations
-npm run docker:build             # Next.js app
+```bash
+# Build the Docker image (app + PocketBase, migrations baked in)
+npm run docker:build
+# alias, same thing:
+npm run docker:build:all
 
 # Start services with Docker Compose
 docker-compose up -d
@@ -44,10 +44,9 @@ docker-compose down
 ```
 
 **Docker Build Notes:**
-- **Next.js App**: Uses standalone output mode with `--webpack` flag for Google Fonts compatibility
-- **PocketBase**: Custom image based on [muchobien/pocketbase-docker](https://github.com/muchobien/pocketbase-docker) with baked-in migrations
+- Uses standalone output mode with `--webpack` flag for Google Fonts compatibility
 - Public assets are copied to standalone output for proper deployment
-- Database migrations auto-apply on PocketBase startup
+- `pocketbase/pb_migrations/` is copied into the image at build time — new migrations only take effect in Docker after a rebuild (`npm run docker:build`) and restart; they auto-apply on that next container startup
 
 See [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md) for detailed instructions.
 

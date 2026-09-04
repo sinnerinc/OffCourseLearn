@@ -62,12 +62,17 @@ import {
   useUpdateCourse,
   useUpdateCourseStatus,
   useWatchSettings,
+  useTrackActivity,
   lessonKeys,
 } from '@/lib/hooks';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
 import { formatDuration } from '@/lib/utils';
 import type { ModuleWithLessons, LessonWithProgress, Progress, Bookmark } from '@/types';
+
+// Caps a single activity tick's elapsed wall-clock time, guarding against
+// inflated deltas after tab-sleep/backgrounding.
+const ACTIVITY_TICK_CAP_SECONDS = 20;
 
 interface LessonPageProps {
   params: Promise<{ courseSlug: string; lessonSlug: string }>;
@@ -85,6 +90,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const hasPromptedStartRef = useRef(false);
   const isVideoPlayingRef = useRef(false);
   const wasPlayingBeforeBookmarkRef = useRef(false);
+  const activityLastTickRef = useRef<number | null>(null);
 
   const [noteContent, setNoteContent] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -119,6 +125,26 @@ export default function LessonPage({ params }: LessonPageProps) {
   const deleteBookmark = useDeleteBookmark();
   const updateCourseStatus = useUpdateCourseStatus();
   const { settings, setAutoMarkWatched, setAutoPlayNext } = useWatchSettings();
+  const { trackSeconds, trackSecondsDirect } = useTrackActivity();
+
+  // Accumulates real elapsed watch time since the last tick and reports it as
+  // activity for the current course. Only called while actually playing, so
+  // pausing/rewinding/seeking never inflates the total.
+  const flushActivityTick = useCallback(
+    (direct: boolean) => {
+      const last = activityLastTickRef.current;
+      if (last == null || !course?.id) return;
+      const elapsed = Math.min(ACTIVITY_TICK_CAP_SECONDS, Math.max(0, (Date.now() - last) / 1000));
+      if (elapsed > 0) {
+        if (direct) {
+          trackSecondsDirect(course.id, elapsed);
+        } else {
+          trackSeconds(course.id, elapsed);
+        }
+      }
+    },
+    [course?.id, trackSeconds, trackSecondsDirect]
+  );
 
   // Update note content when loaded
   useEffect(() => {
@@ -148,6 +174,7 @@ export default function LessonPage({ params }: LessonPageProps) {
 
   const handleVideoPlay = useCallback(() => {
     isVideoPlayingRef.current = true;
+    activityLastTickRef.current = Date.now();
     if (!course || course.status !== 'not_started' || hasPromptedStartRef.current) return;
     hasPromptedStartRef.current = true;
     toast({
@@ -165,6 +192,11 @@ export default function LessonPage({ params }: LessonPageProps) {
 
   // Save progress directly via PocketBase (for unload/visibility events)
   const saveProgressDirect = useCallback(() => {
+    flushActivityTick(true);
+    if (activityLastTickRef.current != null) {
+      activityLastTickRef.current = Date.now();
+    }
+
     const time = Math.floor(videoTimeRef.current);
     if (!lessonId || time <= 0) return;
 
@@ -192,7 +224,7 @@ export default function LessonPage({ params }: LessonPageProps) {
         completed: false,
       }).catch(() => {});
     }
-  }, [lessonId]);
+  }, [lessonId, flushActivityTick]);
 
   // Save progress on page exit
   useEffect(() => {
@@ -227,6 +259,10 @@ export default function LessonPage({ params }: LessonPageProps) {
         watchedSeconds: Math.floor(currentTime),
       });
 
+      // Report actual wall-clock watch time for today's activity heatmap
+      flushActivityTick(false);
+      activityLastTickRef.current = Date.now();
+
       // Auto-complete at 90% (only when autoMarkWatched is enabled)
       if (settings.autoMarkWatched && !progress?.completed && duration > 0 && currentTime / duration >= 0.9) {
         markComplete.mutate(
@@ -243,7 +279,7 @@ export default function LessonPage({ params }: LessonPageProps) {
         );
       }
     },
-    [lessonId, progress?.completed, settings.autoMarkWatched, updateProgress, markComplete, updateCourseStatus, course?.id, toast]
+    [lessonId, progress?.completed, settings.autoMarkWatched, updateProgress, markComplete, updateCourseStatus, course?.id, toast, flushActivityTick]
   );
 
   // Handle video ended
@@ -373,8 +409,10 @@ export default function LessonPage({ params }: LessonPageProps) {
         lessonId,
         watchedSeconds: Math.floor(currentTime),
       });
+      flushActivityTick(false);
+      activityLastTickRef.current = null;
     },
-    [lessonId, updateProgress]
+    [lessonId, updateProgress, flushActivityTick]
   );
 
   // Handle bookmark dialog open — capture timestamp, exit fullscreen, pause if setting is on

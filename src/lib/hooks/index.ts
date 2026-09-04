@@ -7,4 +7,6 @@ export * from './use-other-courses';
 export * from './use-sources';
 export * from './use-currencies';
 export * from './use-watch-settings';
+export * from './use-activity';
+export * from './use-activity-settings';
 export * from './use-scroll-lock-escape';
