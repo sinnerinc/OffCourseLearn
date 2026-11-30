@@ -2,10 +2,11 @@
 
 import { useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
 import type { Progress, Lesson } from '@/types';
 import { courseKeys } from './use-courses';
+import { setCourseStatus } from './use-course-states';
 import PocketBase from 'pocketbase';
 
 const PROGRESS_FILTER_CHUNK_SIZE = 20;
@@ -149,6 +150,7 @@ export function useUpdateProgress() {
       } else {
         const created = await pb.collection(Collections.PROGRESS).create<Progress>({
           ...data,
+          user: getCurrentUserId(),
           completed: completed ?? false,
           watchedSeconds: watchedSeconds ?? 0,
         });
@@ -194,6 +196,7 @@ export function useMarkLessonComplete() {
       } else {
         return pb.collection(Collections.PROGRESS).create<Progress>({
           ...data,
+          user: getCurrentUserId(),
           watchedSeconds: 0,
         });
       }
@@ -218,7 +221,7 @@ export function useResetCourseProgress() {
         filter: `course = "${courseId}"`,
       });
       if (modules.length === 0) {
-        await pb.collection(Collections.COURSES).update(courseId, { status: 'not_started' });
+        await setCourseStatus(pb, courseId, 'not_started');
         return;
       }
 
@@ -234,7 +237,7 @@ export function useResetCourseProgress() {
         await Promise.all(progress.map((p) => pb.collection(Collections.PROGRESS).delete(p.id)));
       }
 
-      await pb.collection(Collections.COURSES).update(courseId, { status: 'not_started' });
+      await setCourseStatus(pb, courseId, 'not_started');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: progressKeys.all });
@@ -281,7 +284,7 @@ export function useUpdateCourseStatus() {
         status = 'in_progress';
       }
 
-      await pb.collection(Collections.COURSES).update(courseId, { status });
+      await setCourseStatus(pb, courseId, status);
 
       if (status === 'completed') {
         logger.info('WATCH', `Course completed: ${courseId} (${completedCount}/${totalCount} lessons)`);

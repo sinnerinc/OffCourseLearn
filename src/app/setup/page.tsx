@@ -73,7 +73,7 @@ export default function SetupPage() {
             <BookOpen className="h-8 w-8" />
           </div>
           <CardTitle className="text-2xl">Welcome to OffCourseLearn</CardTitle>
-          <CardDescription>Create your account to get started</CardDescription>
+          <CardDescription>Create the administrator account to get started</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">

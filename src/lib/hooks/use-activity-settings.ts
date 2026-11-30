@@ -1,63 +1,51 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { logger } from '@/lib/logger';
+import { useCurrentUser, saveUserSettings } from './use-auth';
+import { readLegacyLocalSettings } from './legacy-settings';
+import type { ActivitySettings } from '@/types';
 
-const STORAGE_KEY = 'offcourselearn:activitySettings';
+export type { ActivitySettings };
 
-export interface ActivitySettings {
-  lightMaxMinutes: number;
-  mediumMaxMinutes: number;
-}
+// Formerly stored in localStorage; now per user (see use-watch-settings.ts).
+const LEGACY_STORAGE_KEY = 'offcourselearn:activitySettings';
 
 const DEFAULT_SETTINGS: ActivitySettings = {
   lightMaxMinutes: 10,
   mediumMaxMinutes: 30,
 };
 
-function loadSettings(): ActivitySettings {
-  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function saveSettings(settings: ActivitySettings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // ignore
-  }
-}
-
 export function useActivitySettings() {
-  const [settings, setSettings] = useState<ActivitySettings>(DEFAULT_SETTINGS);
+  const { user } = useCurrentUser();
+  const stored = user?.settings?.activity;
 
-  useEffect(() => {
-    setSettings(loadSettings());
-  }, []);
+  const settings = useMemo<ActivitySettings>(
+    () => ({
+      ...DEFAULT_SETTINGS,
+      ...(stored ? {} : readLegacyLocalSettings<ActivitySettings>(LEGACY_STORAGE_KEY)),
+      ...(stored ?? {}),
+    }),
+    [stored]
+  );
 
-  const setLightMaxMinutes = useCallback((value: number) => {
-    setSettings((prev) => {
-      const next: ActivitySettings = { ...prev, lightMaxMinutes: Math.max(1, value) };
-      saveSettings(next);
+  const setLightMaxMinutes = useCallback(
+    (value: number) => {
+      const next: ActivitySettings = { ...settings, lightMaxMinutes: Math.max(1, value) };
       logger.info('SETTINGS', `Activity setting changed: lightMaxMinutes=${next.lightMaxMinutes}`);
-      return next;
-    });
-  }, []);
+      void saveUserSettings('activity', next);
+    },
+    [settings]
+  );
 
-  const setMediumMaxMinutes = useCallback((value: number) => {
-    setSettings((prev) => {
-      const next: ActivitySettings = { ...prev, mediumMaxMinutes: Math.max(1, value) };
-      saveSettings(next);
+  const setMediumMaxMinutes = useCallback(
+    (value: number) => {
+      const next: ActivitySettings = { ...settings, mediumMaxMinutes: Math.max(1, value) };
       logger.info('SETTINGS', `Activity setting changed: mediumMaxMinutes=${next.mediumMaxMinutes}`);
-      return next;
-    });
-  }, []);
+      void saveUserSettings('activity', next);
+    },
+    [settings]
+  );
 
   return { settings, setLightMaxMinutes, setMediumMaxMinutes };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import type { WishlistCourse, CreateWishlistCourseRequest } from '@/types';
 import { otherCoursesKeys } from './use-other-courses';
@@ -62,6 +62,7 @@ export function useCreateWishlistCourse() {
       return pb.collection(Collections.OTHER_COURSES).create<WishlistCourse>({
         ...data,
         slug,
+        user: getCurrentUserId(),
         status: 'active',
         category: 'wishlist',
       });

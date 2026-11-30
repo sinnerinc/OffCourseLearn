@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { requireAdmin } from '@/lib/server-auth';
 import { buildFreshCourseDiff } from '@/lib/rescan-service';
 import { logger } from '@/lib/logger';
 import type { Course } from '@/types';
@@ -9,8 +10,10 @@ export async function POST(
   { params }: { params: Promise<{ courseId: string }> }
 ) {
   try {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
     const { courseId } = await params;
-    const pb = getServerPocketBase();
+    const pb = auth.pb;
 
     let course: Course;
     try {

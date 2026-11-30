@@ -3,39 +3,8 @@ import type PocketBase from 'pocketbase';
 import { Collections } from '@/lib/pocketbase';
 import { scanCourseDirectory, getVideoDuration, runWithConcurrency } from '@/lib/course-scan';
 import { computeCourseDiff } from '@/lib/rescan-diff';
+import { fetchLessonAnnotationCounts } from '@/lib/lesson-annotations';
 import type { Course, Lesson, Module, PreviewModule, RescanDiffResult } from '@/types';
-
-const NOTE_BOOKMARK_CHUNK_SIZE = 20;
-
-async function collectLessonIdSet(
-  pb: PocketBase,
-  collection: string,
-  lessonIds: string[]
-): Promise<Set<string>> {
-  if (lessonIds.length === 0) return new Set();
-
-  const chunks: string[][] = [];
-  for (let i = 0; i < lessonIds.length; i += NOTE_BOOKMARK_CHUNK_SIZE) {
-    chunks.push(lessonIds.slice(i, i + NOTE_BOOKMARK_CHUNK_SIZE));
-  }
-
-  const results = await Promise.all(
-    chunks.map((chunk) => {
-      const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
-      return pb
-        .collection(collection)
-        .getFullList<{ lesson: string }>({ filter, fields: 'lesson', requestKey: null } as any);
-    })
-  );
-
-  const set = new Set<string>();
-  for (const records of results) {
-    for (const r of records) {
-      set.add(r.lesson);
-    }
-  }
-  return set;
-}
 
 export interface FreshCourseDiffResult {
   diff: RescanDiffResult;
@@ -110,10 +79,9 @@ export async function buildFreshCourseDiff(pb: PocketBase, course: Course): Prom
   const diskDurations = new Map(diskFilePaths.map((filePath, i) => [filePath, durations[i]]));
 
   const lessonIds = dbLessons.map((l) => l.id);
-  const [notesLessonIds, bookmarksLessonIds] = await Promise.all([
-    collectLessonIdSet(pb, Collections.NOTES, lessonIds),
-    collectLessonIdSet(pb, Collections.BOOKMARKS, lessonIds),
-  ]);
+  const counts = await fetchLessonAnnotationCounts(pb, lessonIds);
+  const notesLessonIds = new Set(counts.notes.keys());
+  const bookmarksLessonIds = new Set(counts.bookmarks.keys());
 
   const diff = computeCourseDiff(
     course.id,

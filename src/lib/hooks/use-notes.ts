@@ -2,8 +2,9 @@
 
 import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
+import { fetchLessonAnnotationCounts } from '@/lib/lesson-annotations';
 import type { Note, Bookmark, Lesson } from '@/types';
 
 // Query keys
@@ -94,6 +95,7 @@ export function useUpdateNote() {
         return result;
       } else {
         const result = await pb.collection(Collections.NOTES).create<Note>({
+          user: getCurrentUserId(),
           lesson: lessonId,
           content,
         });
@@ -142,6 +144,7 @@ export function useAddBookmark() {
       note?: string;
     }) => {
       return pb.collection(Collections.BOOKMARKS).create<Bookmark>({
+        user: getCurrentUserId(),
         lesson: lessonId,
         timestamp,
         label,
@@ -285,30 +288,11 @@ export function useCourseNotesAndBookmarks(courseId: string, enabled: boolean) {
         return { hasNotes: false, hasBookmarks: false };
       }
 
-      const lessonIds = lessons.map((l) => l.id);
-      const chunkSize = 20;
-      const chunks: string[][] = [];
-      for (let i = 0; i < lessonIds.length; i += chunkSize) {
-        chunks.push(lessonIds.slice(i, i + chunkSize));
-      }
-
-      const [notesResults, bookmarksResults] = await Promise.all([
-        Promise.all(
-          chunks.map((chunk) => {
-            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
-            return pb.collection(Collections.NOTES).getList<Note>(1, 1, { filter, requestKey: null } as any);
-          })
-        ),
-        Promise.all(
-          chunks.map((chunk) => {
-            const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
-            return pb.collection(Collections.BOOKMARKS).getList<Bookmark>(1, 1, { filter, requestKey: null } as any);
-          })
-        ),
-      ]);
-
-      const hasNotes = notesResults.some((r) => r.totalItems > 0);
-      const hasBookmarks = bookmarksResults.some((r) => r.totalItems > 0);
+      // Counts across all users (admin-only endpoint): deleting a course
+      // deletes everyone's notes and bookmarks.
+      const counts = await fetchLessonAnnotationCounts(pb, lessons.map((l) => l.id));
+      const hasNotes = counts.notes.size > 0;
+      const hasBookmarks = counts.bookmarks.size > 0;
 
       return { hasNotes, hasBookmarks };
     },

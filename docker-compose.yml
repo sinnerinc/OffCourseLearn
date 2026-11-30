@@ -10,6 +10,8 @@ services:
       - "3000:3000"
       # Uncomment to expose PocketBase admin UI (http://localhost:8090/_/)
       # - "8090:8090"
+    env_file:
+      - .env
     environment:
       - NODE_ENV=production
       - PB_HOST=0.0.0.0

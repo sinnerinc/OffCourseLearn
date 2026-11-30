@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPocketBase, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
 import type { Course, Module, Lesson, Tag, CourseFilters } from '@/types';
+import { fetchCourseStatusMap, fetchCourseStatus, withStatus } from './use-course-states';
 
 // Query keys
 export const courseKeys = {
@@ -29,15 +30,6 @@ export function useCourses(filters: CourseFilters = {}) {
     queryFn: async () => {
       const filterParts: string[] = [];
 
-      if (filters.status === 'archived') {
-        filterParts.push(`status = "archived"`);
-      } else if (filters.status && filters.status !== 'all') {
-        filterParts.push(`status = "${filters.status}" && status != "archived"`);
-      } else {
-        // default: exclude archived
-        filterParts.push(`status != "archived"`);
-      }
-
       if (filters.search) {
         filterParts.push(`title ~ "${filters.search}"`);
       }
@@ -57,9 +49,20 @@ export function useCourses(filters: CourseFilters = {}) {
         options.filter = filter;
       }
 
-      const courses = await pb.collection(Collections.COURSES).getFullList<Course>(options);
+      // Status is per user (course_states), so it's merged in and filtered here.
+      const [courses, statuses] = await Promise.all([
+        pb.collection(Collections.COURSES).getFullList<Course>({ ...options, requestKey: null }),
+        fetchCourseStatusMap(pb),
+      ]);
 
-      return courses;
+      return courses
+        .map((course) => withStatus(course, statuses))
+        .filter((course) => {
+          if (filters.status === 'archived') return course.status === 'archived';
+          if (course.status === 'archived') return false; // default: exclude archived
+          if (filters.status && filters.status !== 'all') return course.status === filters.status;
+          return true;
+        });
     },
   });
 }
@@ -75,8 +78,9 @@ export function useCourse(courseSlug: string) {
         `slug = "${courseSlug}"`,
         { expand: 'tags,source,currency' }
       );
+      const status = await fetchCourseStatus(pb, course.id);
 
-      return course;
+      return { ...course, status };
     },
     enabled: !!courseSlug,
   });
@@ -287,7 +291,11 @@ export function useCourseStats() {
   return useQuery({
     queryKey: ['courseStats'],
     queryFn: async () => {
-      const courses = await pb.collection(Collections.COURSES).getFullList<Course>();
+      const [rawCourses, statuses] = await Promise.all([
+        pb.collection(Collections.COURSES).getFullList<Course>({ fields: 'id', requestKey: null } as any),
+        fetchCourseStatusMap(pb),
+      ]);
+      const courses = rawCourses.map((c) => withStatus(c, statuses));
 
       const stats = {
         totalCourses: courses.length,

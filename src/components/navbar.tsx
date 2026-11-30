@@ -2,16 +2,31 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, Home, Info, Settings, Bookmark, Package, Library, ChevronDown, LogOut, Activity } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import {
+  BookOpen,
+  Home,
+  Info,
+  Settings,
+  Bookmark,
+  Package,
+  Library,
+  ChevronDown,
+  LogOut,
+  Activity,
+  UserCog,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { getPocketBase, clearRememberMeCookie } from '@/lib/pocketbase';
+import { useCurrentUser, useSignOut, getUserDisplayName } from '@/lib/hooks/use-auth';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -20,9 +35,14 @@ const navItemsBefore = [
   { href: '/courses', label: 'Courses', icon: BookOpen },
 ];
 
-const navItemsAfter = [
-  { href: '/settings', label: 'Settings', icon: Settings },
-  { href: '/about', label: 'About', icon: Info },
+const adminNavItems = [{ href: '/settings', label: 'Administration', icon: Settings }];
+
+const navItemsAfterAll = [{ href: '/about', label: 'About', icon: Info }];
+
+const profileItems = [
+  { href: '/activity', label: 'My activity', icon: Activity },
+  { href: '/account', label: 'Account', icon: UserCog },
+  { href: '/profile', label: 'Profile', icon: SlidersHorizontal },
 ];
 
 const libraryItems = [
@@ -32,21 +52,15 @@ const libraryItems = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
+  const { user, isAdmin } = useCurrentUser();
+  const signOut = useSignOut();
 
   // Popped-out notes windows are small, focused popups — skip the app chrome
   if (pathname.endsWith('/notes') && pathname.includes('/lessons/')) {
     return null;
   }
 
-  const handleLogout = () => {
-    const pb = getPocketBase();
-    pb.authStore.clear();
-    // Ensure cookie is deleted
-    document.cookie = 'pb_auth=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-    clearRememberMeCookie();
-    router.push('/login');
-  };
+  const navItemsAfter = [...(isAdmin ? adminNavItems : []), ...navItemsAfterAll];
 
   const isLibraryActive = libraryItems.some(
     ({ href }) => pathname === href || pathname.startsWith(href)
@@ -133,25 +147,47 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center space-x-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            asChild
-            className={pathname.startsWith('/activity') ? 'text-foreground' : 'text-foreground/60'}
-          >
-            <Link href="/activity" title="Activity">
-              <Activity className="h-4 w-4" />
-            </Link>
-          </Button>
           <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleLogout}
-            title="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
+          {user && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="flex items-center gap-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title="Profile"
+              >
+                <UserAvatar user={user} size={30} />
+                <ChevronDown className="h-3 w-3 text-foreground/60" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="truncate text-sm font-medium">{getUserDisplayName(user)}</p>
+                  {user.name?.trim() && (
+                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  )}
+                  {isAdmin && <p className="text-xs text-muted-foreground">Administrator</p>}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {profileItems.map(({ href, label, icon: Icon }) => (
+                  <DropdownMenuItem key={href} asChild>
+                    <Link
+                      href={href}
+                      className={cn(
+                        'flex items-center gap-2 w-full',
+                        pathname.startsWith(href) ? 'text-foreground' : 'text-foreground/70'
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={signOut} className="flex items-center gap-2">
+                  <LogOut className="h-4 w-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
     </header>

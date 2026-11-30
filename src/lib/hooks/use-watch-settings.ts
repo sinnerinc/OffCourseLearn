@@ -1,16 +1,17 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { logger } from '@/lib/logger';
+import { useCurrentUser, saveUserSettings } from './use-auth';
+import { readLegacyLocalSettings } from './legacy-settings';
+import type { WatchSettings } from '@/types';
 
-const STORAGE_KEY = 'offcourselearn:watchSettings';
+export type { WatchSettings };
 
-export interface WatchSettings {
-  autoMarkWatched: boolean;
-  autoPlayNext: boolean;
-  skipSeconds: number;
-  pauseOnBookmark: boolean;
-}
+// Settings used to live in localStorage (per device). They now live on the
+// user record; the old local values only serve as defaults until the user
+// changes something.
+const LEGACY_STORAGE_KEY = 'offcourselearn:watchSettings';
 
 const DEFAULT_SETTINGS: WatchSettings = {
   autoMarkWatched: false,
@@ -19,77 +20,65 @@ const DEFAULT_SETTINGS: WatchSettings = {
   pauseOnBookmark: false,
 };
 
-function loadSettings(): WatchSettings {
-  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function saveSettings(settings: WatchSettings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // ignore
-  }
-}
-
 export function useWatchSettings() {
-  const [settings, setSettings] = useState<WatchSettings>(DEFAULT_SETTINGS);
+  const { user } = useCurrentUser();
+  const stored = user?.settings?.watch;
 
-  useEffect(() => {
-    setSettings(loadSettings());
+  const settings = useMemo<WatchSettings>(
+    () => ({
+      ...DEFAULT_SETTINGS,
+      ...(stored ? {} : readLegacyLocalSettings<WatchSettings>(LEGACY_STORAGE_KEY)),
+      ...(stored ?? {}),
+    }),
+    [stored]
+  );
+
+  const save = useCallback((next: WatchSettings, message: string) => {
+    logger.info('SETTINGS', message);
+    void saveUserSettings('watch', next);
   }, []);
 
-  const setAutoMarkWatched = useCallback((value: boolean) => {
-    setSettings((prev) => {
+  const setAutoMarkWatched = useCallback(
+    (value: boolean) => {
       const next: WatchSettings = {
-        ...prev,
+        ...settings,
         autoMarkWatched: value,
         // Disabling autoMarkWatched also disables autoPlayNext
-        autoPlayNext: value ? prev.autoPlayNext : false,
+        autoPlayNext: value ? settings.autoPlayNext : false,
       };
-      saveSettings(next);
-      logger.info('SETTINGS', `Watch setting changed: autoMarkWatched=${value}${!value && prev.autoPlayNext ? ', autoPlayNext=false (forced off)' : ''}`);
-      return next;
-    });
-  }, []);
+      save(next, `Watch setting changed: autoMarkWatched=${value}${!value && settings.autoPlayNext ? ', autoPlayNext=false (forced off)' : ''}`);
+    },
+    [settings, save]
+  );
 
-  const setAutoPlayNext = useCallback((value: boolean) => {
-    setSettings((prev) => {
+  const setAutoPlayNext = useCallback(
+    (value: boolean) => {
       const next: WatchSettings = {
-        ...prev,
+        ...settings,
         autoPlayNext: value,
         // Enabling autoPlayNext requires autoMarkWatched
-        autoMarkWatched: value ? true : prev.autoMarkWatched,
+        autoMarkWatched: value ? true : settings.autoMarkWatched,
       };
-      saveSettings(next);
-      logger.info('SETTINGS', `Watch setting changed: autoPlayNext=${value}${value && !prev.autoMarkWatched ? ', autoMarkWatched=true (forced on)' : ''}`);
-      return next;
-    });
-  }, []);
+      save(next, `Watch setting changed: autoPlayNext=${value}${value && !settings.autoMarkWatched ? ', autoMarkWatched=true (forced on)' : ''}`);
+    },
+    [settings, save]
+  );
 
-  const setSkipSeconds = useCallback((value: number) => {
-    setSettings((prev) => {
-      const next: WatchSettings = { ...prev, skipSeconds: Math.max(1, value) };
-      saveSettings(next);
-      logger.info('SETTINGS', `Watch setting changed: skipSeconds=${next.skipSeconds}`);
-      return next;
-    });
-  }, []);
+  const setSkipSeconds = useCallback(
+    (value: number) => {
+      const next: WatchSettings = { ...settings, skipSeconds: Math.max(1, value) };
+      save(next, `Watch setting changed: skipSeconds=${next.skipSeconds}`);
+    },
+    [settings, save]
+  );
 
-  const setPauseOnBookmark = useCallback((value: boolean) => {
-    setSettings((prev) => {
-      const next: WatchSettings = { ...prev, pauseOnBookmark: value };
-      saveSettings(next);
-      logger.info('SETTINGS', `Watch setting changed: pauseOnBookmark=${value}`);
-      return next;
-    });
-  }, []);
+  const setPauseOnBookmark = useCallback(
+    (value: boolean) => {
+      const next: WatchSettings = { ...settings, pauseOnBookmark: value };
+      save(next, `Watch setting changed: pauseOnBookmark=${value}`);
+    },
+    [settings, save]
+  );
 
   return { settings, setAutoMarkWatched, setAutoPlayNext, setSkipSeconds, setPauseOnBookmark };
 }

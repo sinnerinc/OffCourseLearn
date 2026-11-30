@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import { extractFolderName } from '@/lib/utils';
 import { scanCourseDirectory } from '@/lib/course-scan';
+import { requireAdmin } from '@/lib/server-auth';
 import type { PreviewCourseResponse } from '@/types';
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
     const body = await request.json();
     const { folderPath } = body;
 

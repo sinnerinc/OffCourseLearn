@@ -2,10 +2,46 @@ import type { RecordModel } from 'pocketbase';
 
 export type CourseStatus = 'not_started' | 'in_progress' | 'completed' | 'archived';
 
+export type UserRole = 'user' | 'admin';
+
+export interface WatchSettings {
+  autoMarkWatched: boolean;
+  autoPlayNext: boolean;
+  skipSeconds: number;
+  pauseOnBookmark: boolean;
+}
+
+export interface ActivitySettings {
+  lightMaxMinutes: number;
+  mediumMaxMinutes: number;
+}
+
+// Per-user profile settings, stored as JSON on the user record.
+export interface UserSettings {
+  theme?: string;
+  watch?: Partial<WatchSettings>;
+  activity?: Partial<ActivitySettings>;
+}
+
+export interface AppUser extends RecordModel {
+  email: string;
+  name?: string;
+  role?: UserRole;
+  avatar?: string;
+  verified?: boolean;
+  settings?: UserSettings | null;
+}
+
+// Per-user course status. A course without a record counts as 'not_started'.
+export interface CourseState extends RecordModel {
+  user: string;
+  course: string;
+  status: CourseStatus;
+}
+
 export interface Tag extends RecordModel {
   name: string;
   color: string;
-  user?: string;
 }
 
 export interface Source extends RecordModel {
@@ -24,8 +60,9 @@ export interface Course extends RecordModel {
   description?: string;
   folderPath: string;
   thumbnailPath?: string;
+  // Not stored on the course: merged in client-side from the signed-in
+  // user's course_states record (see use-courses.ts).
   status: CourseStatus;
-  user?: string;
   tags?: string[];
   source?: string;
   originalUrl?: string;
@@ -77,6 +114,7 @@ export interface Progress extends RecordModel {
 }
 
 export interface Activity extends RecordModel {
+  user: string;
   course: string;
   date: string;
   seconds: number;
@@ -209,6 +247,7 @@ export interface OtherCourse extends RecordModel {
   availableTill?: string;
   status: OtherCourseStatus;
   category: OtherCourseCategory;
+  user?: string;
   expand?: {
     tags?: Tag[];
     source?: Source;

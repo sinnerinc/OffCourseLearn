@@ -16,7 +16,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
-import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '@/lib/hooks';
+import { useTags, useCreateTag, useUpdateTag, useDeleteTag, useCurrentUser } from '@/lib/hooks';
 import type { Tag } from '@/types';
 
 const DEFAULT_COLORS = [
@@ -40,6 +40,7 @@ export default function TagsPage() {
   const { data: tags, isLoading } = useTags();
   const createTag = useCreateTag();
   const updateTag = useUpdateTag();
+  const { isAdmin } = useCurrentUser();
   const deleteTag = useDeleteTag();
 
   const handleOpenDialog = (tag?: Tag) => {
@@ -161,6 +162,7 @@ export default function TagsPage() {
                     />
                     <span className="font-medium">{tag.name}</span>
                   </div>
+                  {isAdmin && (
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <Button
                       variant="ghost"
@@ -179,6 +181,7 @@ export default function TagsPage() {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

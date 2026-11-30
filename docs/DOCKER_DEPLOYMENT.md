@@ -133,6 +133,7 @@ COPY pocketbase/pb_migrations /pb_migrations
 
 - **Versioned migrations**: Schema changes are baked into the image, not mounted from the host
 - **Auto-migration on startup**: PocketBase automatically applies any new migrations found in `/pb_migrations` when the container starts
+- **Hooks**: `pocketbase/pb_hooks/` is copied to `/pb_hooks` and loaded via `--hooksDir`. They provide first-run setup and admin-only endpoints; an `EXTERNAL_POCKETBASE_URL` instance must load the same hooks
 - **To pick up a new migration**: rebuild the image (`npm run docker:build`) and restart (`docker-compose up -d`) — editing `pocketbase/pb_migrations/` on the host has no effect on an already-built image
 
 ### `.dockerignore` Configuration
@@ -171,6 +172,51 @@ PUBLIC_POCKETBASE_URL=http://localhost:3000/pb
 # Optional: registry prefix used by scripts/build-docker.sh
 REGISTRY=sinnerinc
 ```
+
+### Single Sign-On (OIDC)
+
+OffCourseLearn can sign users in through any OpenID Connect provider (Pocket ID,
+Authentik, Keycloak, Authelia, …). It is configured purely with environment
+variables in `.env`; no extra libraries or admin-UI setup are needed.
+
+1. At your provider, create an OIDC client (confidential, authorization code flow)
+   with the redirect URI **`<app URL>/auth/callback`**, e.g.
+   `https://learn.example.com/auth/callback`.
+2. Add to `.env`:
+
+   ```bash
+   OIDC_ISSUER_URL=https://id.example.com      # Pocket ID: base URL; Authentik: .../application/o/<slug>/
+   OIDC_CLIENT_ID=...
+   OIDC_CLIENT_SECRET=...
+   OIDC_DISPLAY_NAME=Pocket ID                 # button label: "Sign in with Pocket ID"
+   # OIDC_DISABLE_PASSWORD=true                # only allow OIDC sign-in
+   # OIDC_ALLOW_SIGNUP=true                    # auto-create accounts for unknown users
+   ```
+
+3. Restart the container (`docker-compose up -d`). The log shows
+   `[OIDC] Provider "…" configured from …` on success. No rebuild is needed.
+
+How it behaves:
+
+- **Who can sign in.** By default only users that already exist in OffCourseLearn,
+  matched by **email**, can sign in with OIDC; the account is linked on first
+  sign-in. Create the user under Administration → Users first (or use the same
+  email as the first admin you created on `/setup`). With `OIDC_ALLOW_SIGNUP=true`,
+  unknown users get a new account with the **user** role.
+- **Password sign-in.** Stays available unless `OIDC_DISABLE_PASSWORD=true`. It is
+  always re-enabled when OIDC is not (or no longer) configured, so you can't lock
+  yourself out by removing the OIDC variables. If you do get locked out, the
+  PocketBase superuser at `/_/` is unaffected.
+- **Startup.** On every start PocketBase reads `<issuer>/.well-known/openid-configuration`.
+  If the provider is unreachable at that moment, the endpoints from the last
+  successful start are reused.
+- **Networking.** The issuer URL is used by PocketBase *inside the container* and,
+  for the login page, by the browser — so it must resolve to the provider from
+  both. `http://127.0.0.1:…` will not work inside Docker; use a hostname both can reach.
+- The client secret is only read by PocketBase and is never sent to the browser.
+- The provider is stored as the `oidc` OAuth2 provider of the `users` collection.
+  It is overwritten from the environment on every start, so edit `.env`, not the
+  admin UI. Other OAuth2 providers you add in the admin UI are left alone.
 
 ### Volumes
 

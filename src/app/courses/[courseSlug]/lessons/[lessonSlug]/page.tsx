@@ -59,13 +59,13 @@ import {
   useDeleteBookmark,
   useCourseModules,
   useCourseProgress,
-  useUpdateCourse,
+  useSetCourseStatus,
   useUpdateCourseStatus,
   useWatchSettings,
   useTrackActivity,
   lessonKeys,
 } from '@/lib/hooks';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { logger } from '@/lib/logger';
 import { formatDuration } from '@/lib/utils';
 import type { ModuleWithLessons, LessonWithProgress, Progress, Bookmark } from '@/types';
@@ -116,7 +116,7 @@ export default function LessonPage({ params }: LessonPageProps) {
   const { data: modules } = useCourseModules(course?.id || '');
   const { data: courseProgress } = useCourseProgress(course?.id || '');
 
-  const updateCourse = useUpdateCourse();
+  const setCourseStatus = useSetCourseStatus();
   const updateProgress = useUpdateProgress();
   const markComplete = useMarkLessonComplete();
   const updateNote = useUpdateNote();
@@ -182,13 +182,13 @@ export default function LessonPage({ params }: LessonPageProps) {
       action: (
         <ToastAction
           altText="Start the course"
-          onClick={() => updateCourse.mutate({ courseId: course.id, data: { status: 'in_progress' } })}
+          onClick={() => setCourseStatus.mutate({ courseId: course.id, status: 'in_progress' })}
         >
           Start the course
         </ToastAction>
       ),
     });
-  }, [course, toast, updateCourse]);
+  }, [course, toast, setCourseStatus]);
 
   // Save progress directly via PocketBase (for unload/visibility events)
   const saveProgressDirect = useCallback(() => {
@@ -213,7 +213,7 @@ export default function LessonPage({ params }: LessonPageProps) {
       const url = `${pb.baseUrl}/api/collections/${Collections.PROGRESS}/records/${recordId}`;
       fetch(url, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: pb.authStore.token },
         body: JSON.stringify(data),
         keepalive: true,
       }).catch(() => {});
@@ -221,6 +221,7 @@ export default function LessonPage({ params }: LessonPageProps) {
       // No existing record - create via PB SDK (won't work in beforeunload but works for visibilitychange)
       pb.collection(Collections.PROGRESS).create({
         ...data,
+        user: getCurrentUserId(),
         completed: false,
       }).catch(() => {});
     }

@@ -51,6 +51,8 @@ import {
   useResetCourseProgress,
   useCourseNotesAndBookmarks,
   useLessonsNotesAndBookmarks,
+  useSetCourseStatus,
+  useCurrentUser,
 } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -96,9 +98,11 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const deleteCourse = useDeleteCourse();
   const updateCourse = useUpdateCourse();
   const resetCourseProgress = useResetCourseProgress();
+  const setCourseStatus = useSetCourseStatus();
+  const { isAdmin } = useCurrentUser();
   const { data: notesAndBookmarks, isLoading: notesAndBookmarksLoading } = useCourseNotesAndBookmarks(
     course?.id || '',
-    showDeleteDialog
+    showDeleteDialog && isAdmin
   );
 
   const allLessonIds = React.useMemo(
@@ -187,7 +191,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const handleArchive = async () => {
     if (!course) return;
     try {
-      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'archived' } });
+      await setCourseStatus.mutateAsync({ courseId: course.id, status: 'archived' });
       toast({ title: 'Course archived', description: 'The course has been archived.' });
       setShowArchiveDialog(false);
       router.push('/courses');
@@ -199,7 +203,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const handleUnarchive = async () => {
     if (!course) return;
     try {
-      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      await setCourseStatus.mutateAsync({ courseId: course.id, status: 'not_started' });
       toast({ title: 'Course unarchived', description: 'The course has been restored to Not Started.' });
     } catch {
       toast({ title: 'Error', description: 'Failed to unarchive course.', variant: 'destructive' });
@@ -209,7 +213,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const handleStopCourse = async () => {
     if (!course) return;
     try {
-      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      await setCourseStatus.mutateAsync({ courseId: course.id, status: 'not_started' });
       toast({ title: 'Course stopped', description: 'Course status reset to Not Started.' });
       setShowProgressDialog(false);
     } catch {
@@ -220,7 +224,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const handleRestartCourse = async () => {
     if (!course) return;
     try {
-      await updateCourse.mutateAsync({ courseId: course.id, data: { status: 'not_started' } });
+      await setCourseStatus.mutateAsync({ courseId: course.id, status: 'not_started' });
       toast({ title: 'Course restarted', description: 'Course status reset to Not Started.' });
       setShowProgressDialog(false);
     } catch {
@@ -348,19 +352,23 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={handleOpenEdit}>
-                <Edit className="h-4 w-4 mr-2" />
-                Edit course details
-              </DropdownMenuItem>
+              {isAdmin && (
+                <DropdownMenuItem onClick={handleOpenEdit}>
+                  <Edit className="h-4 w-4 mr-2" />
+                  Edit course details
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setShowProgressDialog(true)}>
                 <Play className="h-4 w-4 mr-2" />
                 Edit course progress
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setShowRescanDialog(true)}>
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Re-scan Course
-              </DropdownMenuItem>
+              {isAdmin && (
+                <DropdownMenuItem onClick={() => setShowRescanDialog(true)}>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Re-scan Course
+                </DropdownMenuItem>
+              )}
               {course.status === 'archived' ? (
                 <DropdownMenuItem onClick={handleUnarchive}>
                   <Archive className="h-4 w-4 mr-2" />
@@ -372,14 +380,18 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                   Archive Course
                 </DropdownMenuItem>
               )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive"
-                onClick={() => setShowDeleteDialog(true)}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Course
-              </DropdownMenuItem>
+              {isAdmin && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => setShowDeleteDialog(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Course
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -521,9 +533,9 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 <Button
                   variant="outline"
                   onClick={handleStopCourse}
-                  disabled={updateCourse.isPending}
+                  disabled={setCourseStatus.isPending}
                 >
-                  {updateCourse.isPending ? 'Stopping...' : 'Stop the course'}
+                  {setCourseStatus.isPending ? 'Stopping...' : 'Stop the course'}
                 </Button>
               </div>
             )}
@@ -533,9 +545,9 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 <Button
                   variant="outline"
                   onClick={handleRestartCourse}
-                  disabled={updateCourse.isPending}
+                  disabled={setCourseStatus.isPending}
                 >
-                  {updateCourse.isPending ? 'Restarting...' : 'Restart the course'}
+                  {setCourseStatus.isPending ? 'Restarting...' : 'Restart the course'}
                 </Button>
               </div>
             )}
@@ -601,11 +613,11 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
                 <strong>Warning:</strong> There are {[
                   notesAndBookmarks.hasNotes && 'notes',
                   notesAndBookmarks.hasBookmarks && 'bookmarks',
-                ].filter(Boolean).join(' and ')} created during this course — they will be deleted. Consider exporting them first.
+                ].filter(Boolean).join(' and ')} created during this course (by any user) — they will be deleted. Consider exporting them first.
               </div>
             ) : notesAndBookmarks ? (
               <div className="rounded-md border border-green-600 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
-                <span>&#10003;</span> There are no notes or bookmarks created during this course.
+                <span>&#10003;</span> No user has created notes or bookmarks during this course.
               </div>
             ) : null}
             <div className="space-y-1.5">
@@ -661,8 +673,8 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
             <Button variant="outline" onClick={() => setShowArchiveDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleArchive} disabled={updateCourse.isPending}>
-              {updateCourse.isPending ? 'Archiving...' : 'Archive'}
+            <Button onClick={handleArchive} disabled={setCourseStatus.isPending}>
+              {setCourseStatus.isPending ? 'Archiving...' : 'Archive'}
             </Button>
           </DialogFooter>
         </DialogContent>

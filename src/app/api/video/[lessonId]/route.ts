@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import { createReadStream, statSync } from 'fs';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { getRequestPocketBase } from '@/lib/server-auth';
 import { getMimeType } from '@/lib/utils';
 import type { Lesson } from '@/types';
 
@@ -13,7 +14,7 @@ export async function GET(
     const { lessonId } = await params;
 
     // Get lesson from PocketBase
-    const pb = getServerPocketBase();
+    const pb = getRequestPocketBase(request);
     let lesson: Lesson;
 
     try {

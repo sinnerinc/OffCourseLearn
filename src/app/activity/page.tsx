@@ -36,7 +36,7 @@ export default function ActivityPage() {
   return (
     <div className="container py-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Activity</h1>
+        <h1 className="text-3xl font-bold tracking-tight">My activity</h1>
         <p className="text-muted-foreground">Track when and how much you&apos;ve been learning</p>
       </div>
 

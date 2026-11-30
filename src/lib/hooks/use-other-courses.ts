@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
 import type { OtherCourse, CreateOtherCourseRequest } from '@/types';
 
@@ -61,6 +61,7 @@ export function useCreateOtherCourse() {
       return pb.collection(Collections.OTHER_COURSES).create<OtherCourse>({
         ...data,
         slug,
+        user: getCurrentUserId(),
         status: 'active',
         category: 'other',
       });

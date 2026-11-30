@@ -10,3 +10,7 @@ export * from './use-watch-settings';
 export * from './use-activity';
 export * from './use-activity-settings';
 export * from './use-scroll-lock-escape';
+export * from './use-auth';
+export * from './use-users';
+export * from './use-course-states';
+export * from './use-theme-preference';

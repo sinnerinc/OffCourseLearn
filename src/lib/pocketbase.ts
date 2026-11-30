@@ -65,6 +65,27 @@ export function clearRememberMeCookie() {
   document.cookie = `${REMEMBER_ME_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
 }
 
+const REMEMBER_ME_DAYS = 30;
+
+// Writes the `pb_auth` cookie right after a successful sign-in (password or
+// OIDC), with a 30-day expiry when "remember me" was chosen and a session
+// cookie otherwise.
+export function persistSignIn(pb: PocketBase, rememberMe: boolean) {
+  const cookieOptions: Record<string, unknown> = { httpOnly: false, secure: false };
+  if (rememberMe) {
+    const expires = new Date(Date.now() + REMEMBER_ME_DAYS * 24 * 60 * 60 * 1000);
+    cookieOptions.expires = expires;
+    // Persist the chosen expiry so later auth-store changes (e.g. token
+    // refresh) don't reset the cookie back to PocketBase's default duration.
+    setRememberMeCookie(expires);
+  } else {
+    clearRememberMeCookie();
+  }
+  document.cookie = pb.authStore.exportToCookie(
+    cookieOptions as Parameters<typeof pb.authStore.exportToCookie>[0]
+  );
+}
+
 export function getPocketBase(): PocketBase {
   if (typeof window === 'undefined') {
     // Server-side: create new instance each time
@@ -150,7 +171,15 @@ export const Collections = {
   CURRENCIES: 'currencies',
   OTHER_COURSES: 'other_courses',
   ACTIVITY: 'activity',
+  COURSE_STATES: 'course_states',
+  USERS: 'users',
 } as const;
+
+// ID of the signed-in user (client-side). Per-user records must carry it in
+// their `user` field — PocketBase API rules reject creates without it.
+export function getCurrentUserId(): string {
+  return getPocketBase().authStore.model?.id ?? '';
+}
 
 export type CollectionName = typeof Collections[keyof typeof Collections];
 

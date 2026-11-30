@@ -55,7 +55,7 @@ RUN adduser --system --uid 1001 nextjs
 RUN mkdir -p /courses && chown nextjs:nodejs /courses
 
 # Create PocketBase directories
-RUN mkdir -p /pb /pb_data /pb_migrations
+RUN mkdir -p /pb /pb_data /pb_migrations /pb_hooks
 
 # Copy necessary files from builder
 # Copy public assets from standalone output (includes static files)
@@ -70,6 +70,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/CHANGELOG.md ./CHANGELOG.md
 # Copy PocketBase binary and migrations
 COPY --from=pocketbase-fetcher /usr/local/bin/pocketbase /pb/pocketbase
 COPY pocketbase/pb_migrations /pb_migrations
+COPY pocketbase/pb_hooks /pb_hooks
 
 # Copy entrypoint script
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
@@ -78,6 +79,7 @@ COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /pb/pocketbase \
  && chown -R nextjs:nodejs /pb_data \
  && chmod -R 555 /pb_migrations \
+ && chmod -R 555 /pb_hooks \
  && chmod +x /app/docker-entrypoint.sh \
  && chown nextjs:nodejs /app/docker-entrypoint.sh
 

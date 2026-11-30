@@ -2,7 +2,7 @@
 
 import { useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getPocketBase, Collections } from '@/lib/pocketbase';
+import { getPocketBase, getCurrentUserId, Collections } from '@/lib/pocketbase';
 import { getLocalDateString } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import type { Activity } from '@/types';
@@ -49,6 +49,7 @@ export function useTrackActivity() {
           await pb.collection(Collections.ACTIVITY).update(existing.id, { 'seconds+': seconds } as any);
         } else {
           const created = await pb.collection(Collections.ACTIVITY).create<Activity>({
+            user: getCurrentUserId(),
             course: courseId,
             date,
             seconds,
@@ -75,7 +76,7 @@ export function useTrackActivity() {
       const url = `${pb.baseUrl}/api/collections/${Collections.ACTIVITY}/records/${cachedId}`;
       fetch(url, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: pb.authStore.token },
         body: JSON.stringify({ 'seconds+': seconds }),
         keepalive: true,
       }).catch(() => {});

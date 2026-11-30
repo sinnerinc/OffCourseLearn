@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useCurrentUser } from '@/lib/hooks/use-auth';
 
 interface LessonDetails {
   title: string;
@@ -49,6 +50,7 @@ function formatDuration(seconds: number): string {
 }
 
 export function LessonDetailsDialog({ lessonId, open, onOpenChange, onLessonUpdated }: LessonDetailsDialogProps) {
+  const { isAdmin } = useCurrentUser();
   const [details, setDetails] = useState<LessonDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,9 +196,9 @@ export function LessonDetailsDialog({ lessonId, open, onOpenChange, onLessonUpda
                     />
                   ) : (
                     <span
-                      className="cursor-pointer hover:text-primary"
-                      title="Click to edit"
-                      onClick={() => { setTitleDraft(details.title); setEditingTitle(true); }}
+                      className={isAdmin ? 'cursor-pointer hover:text-primary' : undefined}
+                      title={isAdmin ? 'Click to edit' : undefined}
+                      onClick={isAdmin ? () => { setTitleDraft(details.title); setEditingTitle(true); } : undefined}
                     >
                       {details.title}
                     </span>
@@ -208,7 +210,7 @@ export function LessonDetailsDialog({ lessonId, open, onOpenChange, onLessonUpda
               <div>
                 <dt className="text-muted-foreground mb-1 flex items-center gap-2">
                   File path
-                  {!editingPath && (
+                  {!editingPath && isAdmin && (
                     <button
                       className="text-xs text-primary hover:underline"
                       onClick={() => { setPathDraft(details.filePath); setEditingPath(true); }}

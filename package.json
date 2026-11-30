@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "pocketbase": "./pocketbase/pocketbase serve --http=127.0.0.1:8090",
+    "pocketbase": "node scripts/pocketbase-dev.mjs",
     "dev:all": "concurrently \"npm run pocketbase\" \"npm run dev\"",
     "docker:build": "./scripts/build-docker.sh",
     "docker:build:all": "npm run docker:build",

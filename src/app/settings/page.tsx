@@ -1,15 +1,15 @@
 'use client';
 
 import React from 'react';
-import { useTheme } from 'next-themes';
-import { Monitor, Moon, Sun, Pencil, Trash2, Check, X, Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Pencil, Trash2, Check, X, Plus } from 'lucide-react';
 import { logger, setClientLogLevel, getLogLevel, type LogLevel } from '@/lib/logger';
-import { CardContent, CardDescription } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
+import { SettingsSection } from '@/components/settings-section';
+import { UsersSection } from '@/components/users-admin';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useWatchSettings, useActivitySettings } from '@/lib/hooks';
 import {
   Select,
   SelectContent,
@@ -17,12 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
+import { Accordion } from '@/components/ui/accordion';
 import {
   useSources,
   useCreateSource,
@@ -35,23 +30,32 @@ import {
   useUpdateCurrency,
   useDeleteCurrency,
 } from '@/lib/hooks/use-currencies';
-import { useTags, useCreateTag, useUpdateTag, useDeleteTag } from '@/lib/hooks';
+import { useTags, useCreateTag, useUpdateTag, useDeleteTag, useCurrentUser } from '@/lib/hooks';
 import type { Source, Currency, Tag } from '@/types';
 
-const ALL_SECTIONS = ['appearance', 'watching', 'activity', 'sources', 'tags', 'currencies', 'developer'];
+const ALL_SECTIONS = ['users', 'sources', 'tags', 'currencies', 'developer'];
 
-export default function SettingsPage() {
-  const { theme, setTheme } = useTheme();
-  const [openSections, setOpenSections] = React.useState<string[]>([]);
+export default function AdministrationPage() {
+  const router = useRouter();
+  const { user, isAdmin } = useCurrentUser();
+  const [openSections, setOpenSections] = React.useState<string[]>(['users']);
 
   const allOpen = openSections.length === ALL_SECTIONS.length;
+
+  // Administration is admin-only (PocketBase rules enforce this server-side;
+  // this just keeps regular users out of a page full of disabled controls).
+  React.useEffect(() => {
+    if (user && !isAdmin) router.replace('/profile');
+  }, [user, isAdmin, router]);
+
+  if (!user || !isAdmin) return null;
 
   return (
     <div className="container py-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">Customize your learning experience</p>
+          <h1 className="text-3xl font-bold tracking-tight">Administration</h1>
+          <p className="text-muted-foreground">Manage users and shared settings for everyone</p>
         </div>
         <Button
           variant="outline"
@@ -63,140 +67,21 @@ export default function SettingsPage() {
       </div>
 
       <Accordion type="multiple" value={openSections} onValueChange={setOpenSections} className="space-y-3">
-        {/* Appearance */}
-        <AccordionItem value="appearance" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Appearance</p>
-              <CardDescription>Customize how OffCourseLearn looks on your device</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="theme">Theme</Label>
-                  <p className="text-sm text-muted-foreground">Select your preferred colour scheme</p>
-                </div>
-                <Select value={theme} onValueChange={(value) => { setTheme(value); logger.info('SETTINGS', `Theme changed to: ${value}`); }}>
-                  <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Select theme" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="light">
-                      <div className="flex items-center gap-2">
-                        <Sun className="h-4 w-4" />
-                        Light
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="dark">
-                      <div className="flex items-center gap-2">
-                        <Moon className="h-4 w-4" />
-                        Dark
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="system">
-                      <div className="flex items-center gap-2">
-                        <Monitor className="h-4 w-4" />
-                        System
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Playback */}
-        <AccordionItem value="watching" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Playback</p>
-              <CardDescription>Configure playback behaviour when watching lessons</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <WatchingSection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Activity */}
-        <AccordionItem value="activity" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Activity Tracker</p>
-              <CardDescription>Configure the colour thresholds for the activity heatmap</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <ActivitySection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Sources */}
-        <AccordionItem value="sources" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Sources</p>
-              <CardDescription>Platforms or sources where courses originate (e.g. Coursera, Udemy)</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <SourcesSection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Tags */}
-        <AccordionItem value="tags" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Tags</p>
-              <CardDescription>Custom labels for organising your courses by topic or category</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <TagsSection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Currencies */}
-        <AccordionItem value="currencies" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Currencies</p>
-              <CardDescription>Currencies used for course pricing</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <CurrenciesSection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
-
-        {/* Developer */}
-        <AccordionItem value="developer" className="border rounded-lg overflow-hidden">
-          <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-muted/30 transition-colors">
-            <div className="text-left">
-              <p className="font-semibold">Developer</p>
-              <CardDescription>Logging and diagnostic options</CardDescription>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent>
-            <CardContent className="pt-2 pb-4">
-              <DeveloperSection />
-            </CardContent>
-          </AccordionContent>
-        </AccordionItem>
+        <SettingsSection value="users" title="Users" description="Add users and choose who can administer OffCourseLearn">
+          <UsersSection />
+        </SettingsSection>
+        <SettingsSection value="sources" title="Sources" description="Platforms or sources where courses originate (e.g. Coursera, Udemy)">
+          <SourcesSection />
+        </SettingsSection>
+        <SettingsSection value="tags" title="Tags" description="Custom labels for organising your courses by topic or category">
+          <TagsSection />
+        </SettingsSection>
+        <SettingsSection value="currencies" title="Currencies" description="Currencies used for course pricing">
+          <CurrenciesSection />
+        </SettingsSection>
+        <SettingsSection value="developer" title="Developer" description="Logging and diagnostic options">
+          <DeveloperSection />
+        </SettingsSection>
       </Accordion>
 
       {/* PocketBase Connection */}
@@ -208,130 +93,6 @@ export default function SettingsPage() {
         <CardContent className="pt-0 pb-4">
           <PocketBaseStatus />
         </CardContent>
-      </div>
-    </div>
-  );
-}
-
-// ─── Watching Section ───────────────────────────────────────────────────────────
-
-function WatchingSection() {
-  const { settings, setAutoMarkWatched, setAutoPlayNext, setSkipSeconds, setPauseOnBookmark } = useWatchSettings();
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3">
-        <Checkbox
-          id="autoMarkWatched"
-          checked={settings.autoMarkWatched}
-          onCheckedChange={(checked) => setAutoMarkWatched(!!checked)}
-          className="mt-0.5"
-        />
-        <div>
-          <Label htmlFor="autoMarkWatched" className="cursor-pointer">Automatically mark as watched</Label>
-          <p className="text-sm text-muted-foreground">Mark a lesson as complete when you watch it to the end</p>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3">
-        <Checkbox
-          id="autoPlayNext"
-          checked={settings.autoPlayNext}
-          onCheckedChange={(checked) => setAutoPlayNext(!!checked)}
-          className="mt-0.5"
-        />
-        <div>
-          <Label htmlFor="autoPlayNext" className="cursor-pointer">Auto-play next lesson</Label>
-          <p className="text-sm text-muted-foreground">Automatically advance to the next lesson when the current one ends</p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
-          <Label htmlFor="skipSeconds" className="cursor-pointer">Skip forward / backward</Label>
-          <p className="text-sm text-muted-foreground">Seconds to skip when using skip buttons or double-tap</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input
-            id="skipSeconds"
-            type="number"
-            min={1}
-            max={120}
-            value={settings.skipSeconds}
-            onChange={(e) => {
-              const v = parseInt(e.target.value, 10);
-              if (!isNaN(v)) setSkipSeconds(v);
-            }}
-            className="w-20 text-right"
-          />
-          <span className="text-sm text-muted-foreground">s</span>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3">
-        <Checkbox
-          id="pauseOnBookmark"
-          checked={settings.pauseOnBookmark}
-          onCheckedChange={(checked) => setPauseOnBookmark(!!checked)}
-          className="mt-0.5"
-        />
-        <div>
-          <Label htmlFor="pauseOnBookmark" className="cursor-pointer">Pause when adding a bookmark</Label>
-          <p className="text-sm text-muted-foreground">Automatically pause playback when the add-bookmark dialog opens, and resume when it closes</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Activity Section ───────────────────────────────────────────────────────────
-
-function ActivitySection() {
-  const { settings, setLightMaxMinutes, setMediumMaxMinutes } = useActivitySettings();
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <Label htmlFor="lightMaxMinutes" className="cursor-pointer">Light green under</Label>
-          <p className="text-sm text-muted-foreground">Days below this many minutes show as light green</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input
-            id="lightMaxMinutes"
-            type="number"
-            min={1}
-            max={settings.mediumMaxMinutes}
-            value={settings.lightMaxMinutes}
-            onChange={(e) => {
-              const v = parseInt(e.target.value, 10);
-              if (!isNaN(v)) setLightMaxMinutes(v);
-            }}
-            className="w-20 text-right"
-          />
-          <span className="text-sm text-muted-foreground">min</span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
-          <Label htmlFor="mediumMaxMinutes" className="cursor-pointer">Dark green at or above</Label>
-          <p className="text-sm text-muted-foreground">Days at or above this many minutes show as dark green (medium green in between)</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input
-            id="mediumMaxMinutes"
-            type="number"
-            min={settings.lightMaxMinutes}
-            value={settings.mediumMaxMinutes}
-            onChange={(e) => {
-              const v = parseInt(e.target.value, 10);
-              if (!isNaN(v)) setMediumMaxMinutes(v);
-            }}
-            className="w-20 text-right"
-          />
-          <span className="text-sm text-muted-foreground">min</span>
-        </div>
       </div>
     </div>
   );

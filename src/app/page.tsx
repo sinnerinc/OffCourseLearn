@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseCard } from '@/components/course-card';
 import { AddCourseDialog } from '@/components/add-course-dialog';
+import { useCurrentUser } from '@/lib/hooks/use-auth';
 import { useCourses, useCourseStats, useCourseCounts } from '@/lib/hooks';
 import type { Course } from '@/types';
 
@@ -22,6 +23,7 @@ export default function DashboardPage() {
   const { data: courses, isLoading: coursesLoading, refetch } = useCourses();
   const { data: stats, isLoading: statsLoading } = useCourseStats();
   const { data: courseCounts } = useCourseCounts();
+  const { isAdmin } = useCurrentUser();
 
   const recentCourses = courses?.slice(0, 4) || [];
   const inProgressCourses = courses?.filter((c: Course) => c.status === 'in_progress') || [];
@@ -36,12 +38,14 @@ export default function DashboardPage() {
             Track your learning progress
           </p>
         </div>
-        <AddCourseDialog onSuccess={() => refetch()}>
-          <Button>
-            <FolderOpen className="h-4 w-4 mr-2" />
-            Add Course
-          </Button>
-        </AddCourseDialog>
+        {isAdmin && (
+          <AddCourseDialog onSuccess={() => refetch()}>
+            <Button>
+              <FolderOpen className="h-4 w-4 mr-2" />
+              Add Course
+            </Button>
+          </AddCourseDialog>
+        )}
       </div>
 
       {/* Stats Grid */}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { requireAdmin } from '@/lib/server-auth';
 import { getVideoDuration } from '@/lib/course-scan';
 
 export async function PATCH(
@@ -7,6 +8,8 @@ export async function PATCH(
   { params }: { params: Promise<{ lessonId: string }> }
 ) {
   try {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
     const { lessonId } = await params;
     const body = await request.json();
 
@@ -23,7 +26,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
 
-    const pb = getServerPocketBase();
+    const pb = auth.pb;
     const lesson = await pb.collection(Collections.LESSONS).update(lessonId, update);
 
     return NextResponse.json({ id: lesson.id, title: lesson.title, filePath: lesson.filePath });

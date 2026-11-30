@@ -19,7 +19,7 @@ npm install
 npm run dev:all
 
 # Or run separately:
-npm run pocketbase  # Starts PocketBase on http://127.0.0.1:8090
+npm run pocketbase  # Starts PocketBase on http://127.0.0.1:8090 (loads .env, e.g. for OIDC_*)
 npm run dev         # Starts Next.js on http://localhost:3000
 ```
 
@@ -46,6 +46,7 @@ docker-compose down
 **Docker Build Notes:**
 - Uses standalone output mode with `--webpack` flag for Google Fonts compatibility
 - Public assets are copied to standalone output for proper deployment
+- `pocketbase/pb_hooks/` (custom PocketBase routes: first-run setup, admin-only lesson annotation counts; OIDC provider config from `OIDC_*` env vars in `oidc.pb.js`) is copied into the image and loaded with `--hooksDir`
 - `pocketbase/pb_migrations/` is copied into the image at build time — new migrations only take effect in Docker after a rebuild (`npm run docker:build`) and restart; they auto-apply on that next container startup
 
 See [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md) for detailed instructions.
@@ -103,6 +104,7 @@ src/
 - Bookmarks with timestamps
 - Tag-based organization
 - Dark mode support
+- Optional OIDC single sign-on, configured via `OIDC_*` env vars (see docs/DOCKER_DEPLOYMENT.md)
 
 ## API Routes
 

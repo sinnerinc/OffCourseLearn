@@ -3,6 +3,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
+import { useSyncThemeFromProfile } from '@/lib/hooks/use-theme-preference';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,8 +27,14 @@ export function Providers({ children }: ProvidersProps) {
         enableSystem
         disableTransitionOnChange
       >
+        <ProfileThemeSync />
         {children}
       </ThemeProvider>
     </QueryClientProvider>
   );
+}
+
+function ProfileThemeSync() {
+  useSyncThemeFromProfile();
+  return null;
 }

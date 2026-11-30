@@ -3,9 +3,13 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { isVideoFile, sortByNumber } from '@/lib/utils';
+import { requireAdmin } from '@/lib/server-auth';
 import type { BrowseFoldersResponse, BrowseFolderEntry } from '@/types';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAdmin(request);
+  if (!auth.ok) return auth.response;
+
   const coursesPathEnv = process.env.COURSES_PATH;
   const basePath = path.resolve(coursesPathEnv || os.homedir());
   const rawPath = request.nextUrl.searchParams.get('path');

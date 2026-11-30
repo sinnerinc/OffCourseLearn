@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CourseCard } from '@/components/course-card';
 import { CourseFilters } from '@/components/course-filters';
 import { AddCourseDialog } from '@/components/add-course-dialog';
+import { useCurrentUser } from '@/lib/hooks/use-auth';
 import {
   CourseListView,
   ViewToggle,
@@ -43,6 +44,7 @@ export default function CoursesPage() {
     search: '',
   });
   const [viewMode, setViewMode] = useViewMode();
+  const { isAdmin } = useCurrentUser();
 
   const { data: courses, isLoading, refetch } = useCourses(filters);
   const { data: tags } = useTags();
@@ -74,12 +76,14 @@ export default function CoursesPage() {
           <h1 className="text-3xl font-bold tracking-tight">Courses</h1>
           <p className="text-muted-foreground">Browse and manage your courses</p>
         </div>
-        <AddCourseDialog onSuccess={() => refetch()}>
-          <Button>
-            <FolderOpen className="h-4 w-4 mr-2" />
-            Add Course
-          </Button>
-        </AddCourseDialog>
+        {isAdmin && (
+          <AddCourseDialog onSuccess={() => refetch()}>
+            <Button>
+              <FolderOpen className="h-4 w-4 mr-2" />
+              Add Course
+            </Button>
+          </AddCourseDialog>
+        )}
       </div>
 
       {/* Filters + view toggle */}
@@ -129,9 +133,11 @@ export default function CoursesPage() {
             <p className="text-muted-foreground text-center mb-4">
               {hasFilters
                 ? "Try adjusting your filters to find what you're looking for."
-                : 'Add your first course to start tracking your learning progress.'}
+                : isAdmin
+                  ? 'Add your first course to start tracking your learning progress.'
+                  : 'No courses have been added yet. Ask an administrator to add some.'}
             </p>
-            {!hasFilters && (
+            {!hasFilters && isAdmin && (
               <AddCourseDialog onSuccess={() => refetch()}>
                 <Button>
                   <FolderOpen className="h-4 w-4 mr-2" />

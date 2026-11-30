@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import type PocketBase from 'pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { requireAdmin } from '@/lib/server-auth';
+import { fetchLessonAnnotationCounts } from '@/lib/lesson-annotations';
 import { runWithConcurrency } from '@/lib/course-scan';
 import { buildFreshCourseDiff } from '@/lib/rescan-service';
 import { resyncSortOrder } from '@/lib/rescan-diff';
@@ -14,42 +17,20 @@ import type {
   RescanModuleDiff,
 } from '@/types';
 
-const CHUNK_SIZE = 20;
 const WRITE_CONCURRENCY = 5;
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function chunkArray<T>(arr: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) chunks.push(arr.slice(i, i + size));
-  return chunks;
-}
-
+// Bookmark counts across ALL users (admin-only endpoint), so the rescan
+// summary reports every bookmark that removing a lesson would delete.
 async function fetchBookmarkCountsByLesson(
-  pb: ReturnType<typeof getServerPocketBase>,
+  pb: PocketBase,
   lessonIds: string[]
 ): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  if (lessonIds.length === 0) return counts;
-
-  const chunks = chunkArray(lessonIds, CHUNK_SIZE);
-  const results = await Promise.all(
-    chunks.map((chunk) => {
-      const filter = chunk.map((id) => `lesson = "${id}"`).join(' || ');
-      return pb
-        .collection(Collections.BOOKMARKS)
-        .getFullList<{ lesson: string }>({ filter, fields: 'lesson', requestKey: null } as any);
-    })
-  );
-
-  for (const records of results) {
-    for (const r of records) {
-      counts.set(r.lesson, (counts.get(r.lesson) ?? 0) + 1);
-    }
-  }
-  return counts;
+  const { bookmarks } = await fetchLessonAnnotationCounts(pb, lessonIds);
+  return bookmarks;
 }
 
 interface ModulePlan {
@@ -64,6 +45,8 @@ export async function POST(
   { params }: { params: Promise<{ courseId: string }> }
 ) {
   try {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
     const { courseId } = await params;
 
     let body: RescanApplyRequest;
@@ -76,7 +59,7 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid missingLessonAction' }, { status: 400 });
     }
 
-    const pb = getServerPocketBase();
+    const pb = auth.pb;
 
     let course: Course;
     try {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { requireAdmin } from '@/lib/server-auth';
 import { extractFolderName } from '@/lib/utils';
 import { getVideoDuration } from '@/lib/course-scan';
 import { generateSlug, ensureUniqueSlug } from '@/lib/slug';
@@ -8,6 +9,8 @@ import type { CreateCourseRequest, ScanCourseResponse, Course, Module, Lesson } 
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdmin(request);
+    if (!auth.ok) return auth.response;
     const body: CreateCourseRequest = await request.json();
     const { folderPath, title, tags, modules, description, source, originalUrl, cost, currency, availableTill } = body;
 
@@ -19,7 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No modules provided' }, { status: 400 });
     }
 
-    const pb = getServerPocketBase();
+    const pb = auth.pb;
 
     // Generate unique course slug
     const courseTitle = title || extractFolderName(folderPath);
@@ -32,7 +35,6 @@ export async function POST(request: NextRequest) {
       title: courseTitle,
       slug: courseSlug,
       folderPath,
-      status: 'not_started',
       tags: tags ?? [],
       description: description || undefined,
       source: source || undefined,

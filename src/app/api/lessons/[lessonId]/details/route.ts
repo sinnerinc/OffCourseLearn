@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
-import { getServerPocketBase, Collections } from '@/lib/pocketbase';
+import { Collections } from '@/lib/pocketbase';
+import { getRequestPocketBase } from '@/lib/server-auth';
 import { getMimeType } from '@/lib/utils';
 import type { Lesson } from '@/types';
 
@@ -12,13 +13,13 @@ const SAFARI_SUPPORTED_TYPES = new Set([
 ]);
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ lessonId: string }> }
 ) {
   try {
     const { lessonId } = await params;
 
-    const pb = getServerPocketBase();
+    const pb = getRequestPocketBase(request);
     let lesson: Lesson;
 
     try {

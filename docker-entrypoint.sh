@@ -19,7 +19,7 @@ if [ -n "$EXTERNAL_POCKETBASE_URL" ]; then
   export NEXT_PUBLIC_POCKETBASE_URL="${NEXT_PUBLIC_POCKETBASE_URL:-$EXTERNAL_POCKETBASE_URL}"
 else
   echo "Starting internal PocketBase..."
-  /pb/pocketbase serve --http=0.0.0.0:8090 --dir=/pb_data --migrationsDir=/pb_migrations &
+  /pb/pocketbase serve --http=0.0.0.0:8090 --dir=/pb_data --migrationsDir=/pb_migrations --hooksDir=/pb_hooks &
   PB_PID=$!
 
   echo "Waiting for PocketBase to be ready..."
