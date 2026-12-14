@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, KeyRound } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
+import { AppLogo } from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -98,7 +99,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
-            <BookOpen className="h-8 w-8" />
+            <AppLogo className="h-12 w-12" />
           </div>
           <CardTitle className="text-2xl">OffCourseLearn</CardTitle>
           <CardDescription>Sign in to continue</CardDescription>

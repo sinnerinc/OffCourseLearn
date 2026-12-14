@@ -2,7 +2,8 @@ import React from 'react';
 import { promises as fs } from 'fs';
 import path from 'path';
 import ReactMarkdown from 'react-markdown';
-import { BookOpen, Github, ExternalLink } from 'lucide-react';
+import { Github, ExternalLink } from 'lucide-react';
+import { AppLogo } from '@/components/app-logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import packageJson from '../../../package.json';
@@ -39,9 +40,7 @@ export default async function AboutPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex items-start gap-4">
-            <div className="rounded-lg bg-primary/10 p-3">
-              <BookOpen className="h-8 w-8 text-primary" />
-            </div>
+            <AppLogo className="h-14 w-14 shrink-0" />
             <div>
               <h2 className="text-2xl font-bold">OffCourseLearn</h2>
               <p className="text-sm text-muted-foreground mt-1">

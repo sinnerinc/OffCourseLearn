@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { AppLogo } from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPocketBase, persistSignIn } from '@/lib/pocketbase';
@@ -36,7 +37,7 @@ export default function AuthCallbackPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
-            <BookOpen className="h-8 w-8" />
+            <AppLogo className="h-12 w-12" />
           </div>
           <CardTitle className="text-2xl">OffCourseLearn</CardTitle>
           <CardDescription>{error ? 'Sign-in failed' : 'Signing you in…'}</CardDescription>

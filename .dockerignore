@@ -54,3 +54,4 @@ pocketbase/pb_data
 
 # Misc
 .eslintcache
+pocketbase/pb_data_prod*

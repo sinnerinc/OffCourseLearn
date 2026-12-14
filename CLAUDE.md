@@ -20,8 +20,13 @@ npm run dev:all
 
 # Or run separately:
 npm run pocketbase  # Starts PocketBase on http://127.0.0.1:8090 (loads .env, e.g. for OIDC_*)
-npm run dev         # Starts Next.js on http://localhost:3000
+npm run dev         # Starts Next.js on http://localhost:3000 and prints the test credentials
+
+# Create (or reset) the local test accounts, one admin and one user
+npm run seed        # Needs PocketBase running and PB_ADMIN_EMAIL/PB_ADMIN_PASSWORD (superuser) in .env
 ```
+
+Test accounts are defined in `scripts/dev-credentials.mjs` (local dev only; `seed` refuses non-local PocketBase URLs).
 
 ## Docker Deployment
 

@@ -8,14 +8,16 @@
   - Only admins can add, edit, re-scan or delete courses; courses are shared with everyone
   - Users can create tags and sources (shared with everyone); only admins can edit or delete them
 - Per-user data: course status, progress, notes, bookmarks, activity, wishlist and other courses
-- Profile menu (replaces Sign out button): My activity, Account, Profile, Sign out
+- Profile menu (replaces Sign out button): My activity, Account, Profile, Administration (admins only), About, Sign out
 - Account page: display name, email, password, profile picture (upload or import from Gravatar)
 - Profile settings (Appearance, Playback, Activity tracker) are now saved per user instead of per browser
 - Single sign-on with any OpenID Connect provider (Pocket ID, Authentik, Keycloak, …), configured via `OIDC_*` environment variables
   - Existing users are matched by email; optional automatic sign-up (`OIDC_ALLOW_SIGNUP`)
   - Optional OIDC-only mode (`OIDC_DISABLE_PASSWORD`)
+- Development: `npm run seed` creates local test accounts, and `npm run dev` prints their credentials
 
 ### Changed
+- New app icon, used as the logo, browser tab icon and home screen icon
 - Settings split into Administration (admins only: Users, Sources, Tags, Currencies, Developer, PocketBase connection) and Profile
 - Existing data is assigned to the first user, who becomes admin
 - PocketBase access rules locked down; custom PocketBase hooks (`pocketbase/pb_hooks/`) are now required

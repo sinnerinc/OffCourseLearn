@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">OffCourseLearn app icon</title>
+  <desc id="desc">An open book with a prominent play button, representing offline course learning and video progress.</desc>
+  <defs>
+    <linearGradient id="bg" x1="64" y1="36" x2="448" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#263B72"/>
+      <stop offset="1" stop-color="#111D3D"/>
+    </linearGradient>
+    <linearGradient id="page" x1="114" y1="174" x2="397" y2="383" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE8F7"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="280" y1="197" x2="399" y2="331" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#51E0D0"/>
+      <stop offset="1" stop-color="#20B8C6"/>
+    </linearGradient>
+    <filter id="shadow" x="66" y="126" width="380" height="304" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <path d="M103 365c42-19 91-21 143 7 6 3 14 3 20 0 52-28 101-26 143-7v18c-44-20-94-20-145 8-5 3-11 3-16 0-51-28-101-28-145-8v-18Z" fill="#07132D" opacity=".45" filter="url(#shadow)"/>
+  <!-- Open book -->
+  <path d="M256 204c-38-27-91-36-145-23-9 2-15 10-15 19v145c0 11 10 19 21 16 49-13 96-5 139 24V204Z" fill="url(#page)"/>
+  <path d="M256 204c38-27 91-36 145-23 9 2 15 10 15 19v145c0 11-10 19-21 16-49-13-96-5-139 24V204Z" fill="url(#page)"/>
+  <path d="M256 205v180" stroke="#A9BEDB" stroke-width="8" stroke-linecap="round"/>
+  <path d="M123 239c37-8 76-3 105 13M123 274c37-8 76-3 105 13M123 309c33-7 67-5 94 6" fill="none" stroke="#B6C8DE" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+  <path d="M389 239c-15-3-31-4-46-2M389 274c-14-3-27-4-40-3" fill="none" stroke="#B6C8DE" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+  <!-- Play control -->
+  <circle cx="337" cy="226" r="72" fill="#10244C" opacity=".28"/>
+  <circle cx="332" cy="218" r="69" fill="url(#accent)" stroke="#E8FFFC" stroke-width="8"/>
+  <path d="M318 181c-5-3-11 1-11 7v60c0 6 6 10 11 7l49-30c5-3 5-11 0-14l-49-30Z" fill="#102447"/>
+  <!-- Page edge detail -->
+  <path d="M105 355c49-13 100-5 145 25 4 3 8 4 12 4s8-1 12-4c45-30 96-38 145-25" fill="none" stroke="#A9BEDB" stroke-width="7" stroke-linecap="round"/>
+</svg>

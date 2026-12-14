@@ -17,6 +17,7 @@ import {
   UserCog,
   SlidersHorizontal,
 } from 'lucide-react';
+import { AppLogo } from '@/components/app-logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
@@ -30,20 +31,20 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-const navItemsBefore = [
+const navItems = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/courses', label: 'Courses', icon: BookOpen },
 ];
-
-const adminNavItems = [{ href: '/settings', label: 'Administration', icon: Settings }];
-
-const navItemsAfterAll = [{ href: '/about', label: 'About', icon: Info }];
 
 const profileItems = [
   { href: '/activity', label: 'My activity', icon: Activity },
   { href: '/account', label: 'Account', icon: UserCog },
   { href: '/profile', label: 'Profile', icon: SlidersHorizontal },
 ];
+
+const adminMenuItems = [{ href: '/settings', label: 'Administration', icon: Settings }];
+
+const aboutMenuItems = [{ href: '/about', label: 'About', icon: Info }];
 
 const libraryItems = [
   { href: '/wishlist', label: 'Wishlist', icon: Bookmark },
@@ -60,7 +61,11 @@ export function Navbar() {
     return null;
   }
 
-  const navItemsAfter = [...(isAdmin ? adminNavItems : []), ...navItemsAfterAll];
+  // Groups in the user menu, divided by separators
+  const userMenuGroups = [
+    profileItems,
+    [...(isAdmin ? adminMenuItems : []), ...aboutMenuItems],
+  ];
 
   const isLibraryActive = libraryItems.some(
     ({ href }) => pathname === href || pathname.startsWith(href)
@@ -71,13 +76,13 @@ export function Navbar() {
       <div className="container flex h-14 items-center">
         <div className="mr-4 flex">
           <Link href="/" className="flex items-center space-x-2">
-            <BookOpen className="h-6 w-6" />
+            <AppLogo className="h-7 w-7" />
             <span className="font-bold">OffCourseLearn</span>
           </Link>
         </div>
 
         <nav className="flex items-center space-x-6 text-sm font-medium flex-1">
-          {navItemsBefore.map(({ href, label, icon: Icon }) => {
+          {navItems.map(({ href, label, icon: Icon }) => {
             const isActive =
               pathname === href || (href !== '/' && pathname.startsWith(href));
             return (
@@ -127,23 +132,6 @@ export function Navbar() {
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-
-          {navItemsAfter.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href || pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  'flex items-center gap-2 transition-colors hover:text-foreground/80',
-                  isActive ? 'text-foreground' : 'text-foreground/60'
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </Link>
-            );
-          })}
         </nav>
 
         <div className="flex items-center space-x-2">
@@ -165,20 +153,24 @@ export function Navbar() {
                   )}
                   {isAdmin && <p className="text-xs text-muted-foreground">Administrator</p>}
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {profileItems.map(({ href, label, icon: Icon }) => (
-                  <DropdownMenuItem key={href} asChild>
-                    <Link
-                      href={href}
-                      className={cn(
-                        'flex items-center gap-2 w-full',
-                        pathname.startsWith(href) ? 'text-foreground' : 'text-foreground/70'
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {label}
-                    </Link>
-                  </DropdownMenuItem>
+                {userMenuGroups.map((items) => (
+                  <React.Fragment key={items[0].href}>
+                    <DropdownMenuSeparator />
+                    {items.map(({ href, label, icon: Icon }) => (
+                      <DropdownMenuItem key={href} asChild>
+                        <Link
+                          href={href}
+                          className={cn(
+                            'flex items-center gap-2 w-full',
+                            pathname.startsWith(href) ? 'text-foreground' : 'text-foreground/70'
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {label}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </React.Fragment>
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={signOut} className="flex items-center gap-2">
