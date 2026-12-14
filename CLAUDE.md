@@ -107,6 +107,7 @@ src/
 - Video playback with progress tracking
 - Markdown notes per lesson
 - Bookmarks with timestamps
+- Quick rename of modules and lessons (letter case, separators, numbering), when adding a course or later
 - Tag-based organization
 - Dark mode support
 - Optional OIDC single sign-on, configured via `OIDC_*` env vars (see docs/DOCKER_DEPLOYMENT.md)
@@ -114,4 +115,5 @@ src/
 ## API Routes
 
 - `POST /api/courses/scan` - Scan folder and create course
+- `POST /api/courses/[courseId]/rename` - Change module and lesson titles in bulk (admins only)
 - `GET /api/video/[lessonId]` - Stream video file

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronRight, FolderOpen, Loader2, ArrowUp, ChevronDown, GripVertical } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { ChevronRight, FolderOpen, Loader2, ArrowUp, ChevronDown, GripVertical, Wand2 } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -34,6 +34,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/use-toast';
 import { DialogTrigger } from '@/components/ui/dialog';
 import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
+import { InlineEdit, keepDialogOpenWhileEditing } from '@/components/inline-edit';
+import { RenameOptionsPanel } from '@/components/rename-options-panel';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { applyRenameOptions, editRenamedTitle, DEFAULT_RENAME_OPTIONS } from '@/lib/rename-scheme';
 import { cn } from '@/lib/utils';
 import type {
   BrowseFoldersResponse,
@@ -48,6 +52,7 @@ interface PreviewLesson {
   id: string;
   title: string;
   filePath: string;
+  keepFormatting?: boolean; // see rename-scheme.ts
 }
 
 interface PreviewModule {
@@ -56,6 +61,7 @@ interface PreviewModule {
   folderPath: string;
   lessons: PreviewLesson[];
   collapsed: boolean;
+  keepFormatting?: boolean;
 }
 
 interface PreviewCourse {
@@ -63,59 +69,6 @@ interface PreviewCourse {
   title: string;
   details: CourseDetailsFormValue;
   modules: PreviewModule[];
-}
-
-// ─── InlineEdit ───────────────────────────────────────────────────────────────
-
-function InlineEdit({
-  value,
-  onChange,
-  className,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  className?: string;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-
-  useEffect(() => { setDraft(value); }, [value]);
-
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed) onChange(trimmed);
-    else setDraft(value);
-  };
-
-  if (editing) {
-    return (
-      <input
-        className={cn(
-          'flex-1 min-w-0 bg-transparent border-b border-primary outline-none text-sm',
-          className,
-        )}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); commit(); }
-          if (e.key === 'Escape') { setDraft(value); setEditing(false); }
-        }}
-        autoFocus
-      />
-    );
-  }
-
-  return (
-    <span
-      className={cn('flex-1 min-w-0 text-sm cursor-pointer hover:text-primary truncate', className)}
-      onClick={() => setEditing(true)}
-      title={value}
-    >
-      {value}
-    </span>
-  );
 }
 
 // ─── SortableLesson ───────────────────────────────────────────────────────────
@@ -259,6 +212,15 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
   // Preview/edit state
   const [preview, setPreview] = useState<PreviewCourse | null>(null);
 
+  // Quick rename: titles in `preview` stay as scanned, `shownModules` has the
+  // options applied and is what gets displayed and saved.
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameOptions, setRenameOptions] = useState(DEFAULT_RENAME_OPTIONS);
+  const shownModules = useMemo(
+    () => applyRenameOptions(preview?.modules ?? [], renameOptions),
+    [preview?.modules, renameOptions]
+  );
+
   const { toast } = useToast();
 
   const moduleSensors = useSensors(
@@ -325,6 +287,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
         })),
       });
 
+      setRenameOptions(DEFAULT_RENAME_OPTIONS);
       setStep('preview');
       setPreviewPanel('structure');
     } catch (err) {
@@ -343,7 +306,10 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
     setPreview((p) => {
       if (!p) return p;
       const modules = [...p.modules];
-      modules[moduleIndex] = { ...modules[moduleIndex], title: value };
+      modules[moduleIndex] = {
+        ...modules[moduleIndex],
+        ...editRenamedTitle(shownModules[moduleIndex].title, value, renameOptions, renameOptions.numberModules),
+      };
       return { ...p, modules };
     });
   };
@@ -368,7 +334,15 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       if (!p) return p;
       const modules = [...p.modules];
       const lessons = [...modules[moduleIndex].lessons];
-      lessons[lessonIndex] = { ...lessons[lessonIndex], title: value };
+      lessons[lessonIndex] = {
+        ...lessons[lessonIndex],
+        ...editRenamedTitle(
+          shownModules[moduleIndex].lessons[lessonIndex].title,
+          value,
+          renameOptions,
+          renameOptions.numberLessons !== 'none'
+        ),
+      };
       modules[moduleIndex] = { ...modules[moduleIndex], lessons };
       return { ...p, modules };
     });
@@ -419,7 +393,7 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
         cost: details.isFree ? 0 : (details.cost !== '' ? Number(details.cost) : undefined),
         currency: !details.isFree && details.currency ? details.currency : undefined,
         availableTill: details.availableTill || undefined,
-        modules: preview.modules.map((m, mi) => ({
+        modules: shownModules.map((m, mi) => ({
           title: m.title,
           folderPath: m.folderPath,
           sortOrder: mi + 1,
@@ -464,6 +438,8 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
       setStep('browse');
       setBrowseData(null);
       setPreview(null);
+      setRenameOpen(false);
+      setRenameOptions(DEFAULT_RENAME_OPTIONS);
       setPreviewPanel('structure');
     }, 200);
   };
@@ -607,66 +583,100 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           <DialogTitle>Review &amp; Add Course</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          {/* Course title */}
-          <div className="space-y-2">
-            <Label htmlFor="course-title">Course Title</Label>
-            <Input
-              id="course-title"
-              value={preview.title}
-              onChange={(e) => setPreview((p) => (p ? { ...p, title: e.target.value } : p))}
-            />
+        <div className="flex min-w-0 flex-col gap-6 md:flex-row">
+          <div className="min-w-0 flex-1 space-y-4 py-2">
+            {/* Course title */}
+            <div className="space-y-2">
+              <Label htmlFor="course-title">Course Title</Label>
+              <Input
+                id="course-title"
+                value={preview.title}
+                onChange={(e) => setPreview((p) => (p ? { ...p, title: e.target.value } : p))}
+              />
+            </div>
+
+            {/* Modules & Lessons */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>
+                  Modules &amp; Lessons
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    ({preview.modules.length} modules · drag to reorder · click title to edit)
+                  </span>
+                </Label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setAllCollapsed(!allCollapsed)}
+                >
+                  {allCollapsed ? 'Expand all' : 'Collapse all'}
+                </Button>
+              </div>
+
+              <ScrollArea className="h-[50vh] pr-2">
+                <DndContext
+                  sensors={moduleSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleModuleDragEnd}
+                >
+                  <SortableContext
+                    items={preview.modules.map((m) => m.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-2 pb-2">
+                      {shownModules.map((mod, mi) => (
+                        <SortableModule
+                          key={mod.id}
+                          mod={mod}
+                          moduleIndex={mi}
+                          onTitleChange={(v) => updateModuleTitle(mi, v)}
+                          onToggleCollapse={() => toggleModuleCollapsed(mi)}
+                          onLessonTitleChange={(li, v) => updateLessonTitle(mi, li, v)}
+                          onLessonReorder={(oldIndex, newIndex) => reorderLessons(mi, oldIndex, newIndex)}
+                        />
+                      ))}
+                    </div>
+                  </SortableContext>
+                </DndContext>
+              </ScrollArea>
+            </div>
           </div>
 
-          {/* Modules & Lessons */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>
-                Modules &amp; Lessons
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  ({preview.modules.length} modules · drag to reorder · click title to edit)
-                </span>
-              </Label>
+          {renameOpen && (
+            <div className="shrink-0 space-y-4 py-2 md:w-60 md:border-l md:pl-6">
+              <p className="font-semibold leading-none">Quick rename</p>
+              <RenameOptionsPanel value={renameOptions} onChange={setRenameOptions} />
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs"
-                onClick={() => setAllCollapsed(!allCollapsed)}
+                className="-ml-3"
+                onClick={() => setRenameOptions(DEFAULT_RENAME_OPTIONS)}
               >
-                {allCollapsed ? 'Expand all' : 'Collapse all'}
+                Reset options
               </Button>
             </div>
-
-            <ScrollArea className="h-[50vh] pr-2">
-              <DndContext
-                sensors={moduleSensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleModuleDragEnd}
-              >
-                <SortableContext
-                  items={preview.modules.map((m) => m.id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <div className="space-y-2 pb-2">
-                    {preview.modules.map((mod, mi) => (
-                      <SortableModule
-                        key={mod.id}
-                        mod={mod}
-                        moduleIndex={mi}
-                        onTitleChange={(v) => updateModuleTitle(mi, v)}
-                        onToggleCollapse={() => toggleModuleCollapsed(mi)}
-                        onLessonTitleChange={(li, v) => updateLessonTitle(mi, li, v)}
-                        onLessonReorder={(oldIndex, newIndex) => reorderLessons(mi, oldIndex, newIndex)}
-                      />
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            </ScrollArea>
-          </div>
+          )}
         </div>
 
         <DialogFooter className="mt-4">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={renameOpen ? 'secondary' : 'outline'}
+                  size="icon"
+                  className="sm:mr-auto"
+                  aria-label="Quick rename actions"
+                  aria-expanded={renameOpen}
+                  onClick={() => setRenameOpen((v) => !v)}
+                >
+                  <Wand2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Quick rename actions</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <Button variant="outline" onClick={() => setStep('browse')}>
             ← Back
           </Button>
@@ -722,7 +732,13 @@ export function AddCourseDialog({ onSuccess, children }: AddCourseDialogProps) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent
+        onEscapeKeyDown={keepDialogOpenWhileEditing}
+        className={cn(
+          'max-w-2xl max-h-[95vh] overflow-y-auto transition-[max-width]',
+          step === 'preview' && previewPanel === 'structure' && renameOpen && 'max-w-4xl'
+        )}
+      >
         {step === 'browse' && renderBrowseStep()}
         {step === 'scanning' && renderScanningStep()}
         {step === 'preview' && previewPanel === 'structure' && renderStructurePanel()}

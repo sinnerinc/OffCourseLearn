@@ -346,3 +346,20 @@ export interface RescanApplyResponse {
   bookmarksDeleted: number;
   errors: Array<{ stage: string; target: string; message: string }>;
 }
+
+// Bulk rename of modules and lessons
+
+export interface RenamedItem {
+  id: string;
+  title: string;
+}
+
+export interface RenameCourseRequest {
+  modules: RenamedItem[];
+  lessons: RenamedItem[];
+}
+
+export interface RenameCourseResponse {
+  renamed: number;
+  failed: number;
+}

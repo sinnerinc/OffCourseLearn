@@ -1,21 +1,14 @@
 # CHANGELOG
 
-## v0.11.0 — unreleased
+## v0.11.0 — 2026-12-14
 
 ### Added
-- Multiple users with two roles: **user** and **admin**
-  - Admins add users, reset their passwords, delete them and (un)make them admins (Administration → Users)
-  - Only admins can add, edit, re-scan or delete courses; courses are shared with everyone
-  - Users can create tags and sources (shared with everyone); only admins can edit or delete them
-- Per-user data: course status, progress, notes, bookmarks, activity, wishlist and other courses
-- Profile menu (replaces Sign out button): My activity, Account, Profile, Administration (admins only), About, Sign out
-- Colour themes, chosen separately for light mode (Clean white, Latte) and dark mode (Clean black, Frappé, Macchiato, Mocha) in Profile → Appearance; the colours are from [Catppuccin](https://catppuccin.com)
+- Support for mulitple users, split settings to Profile and Account, new Administration section
+- Support for Single Sign On with OpenID Connect (OIDC)
+- Few more color themes, based on [Catppuccin](https://catppuccin.com)
 - Account page: display name, email, password, profile picture (upload or import from Gravatar)
-- Profile settings (Appearance, Playback, Activity tracker) are now saved per user instead of per browser
-- Single sign-on with any OpenID Connect provider (Pocket ID, Authentik, Keycloak, …), configured via `OIDC_*` environment variables
-  - Existing users are matched by email; optional automatic sign-up (`OIDC_ALLOW_SIGNUP`)
-  - Optional OIDC-only mode (`OIDC_DISABLE_PASSWORD`)
-- Development: `npm run seed` creates local test accounts, and `npm run dev` prints their credentials
+- Quick rename option for modules and lessons
+
 
 ### Changed
 - New app icon, used as the logo, browser tab icon and home screen icon
@@ -31,7 +24,6 @@
 
 ### Fixed
 - Fixed/improved handling tags and sources (couldn't scroll, create new with enter)
-
 
 
 ## v0.9.0 — 2026-08-07

@@ -12,6 +12,7 @@ import {
   FolderOpen,
   Archive,
   RefreshCw,
+  Wand2,
   ChevronsUpDown,
   ChevronsDownUp,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ import { CourseProgressNotesSection } from '@/components/course-progress-notes';
 import { CourseActivitySection } from '@/components/course-activity-section';
 import { CourseDetailsForm, emptyCourseDetailsForm } from '@/components/course-details-form';
 import { RescanCourseDialog } from '@/components/rescan-course-dialog';
+import { RenameCourseDialog } from '@/components/rename-course-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import {
   useCourse,
@@ -85,6 +87,7 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
   const [deleteConfirmTitle, setDeleteConfirmTitle] = React.useState('');
   const [showArchiveDialog, setShowArchiveDialog] = React.useState(false);
   const [showRescanDialog, setShowRescanDialog] = React.useState(false);
+  const [showRenameDialog, setShowRenameDialog] = React.useState(false);
   const [showEditDialog, setShowEditDialog] = React.useState(false);
   const [showProgressDialog, setShowProgressDialog] = React.useState(false);
   const [showResetConfirm, setShowResetConfirm] = React.useState(false);
@@ -364,10 +367,19 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {isAdmin && (
-                <DropdownMenuItem onClick={() => setShowRescanDialog(true)}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Re-scan Course
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onClick={() => setShowRescanDialog(true)}>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Re-scan Course
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setShowRenameDialog(true)}
+                    disabled={!modules || modules.length === 0}
+                  >
+                    <Wand2 className="h-4 w-4 mr-2" />
+                    Apply course renaming
+                  </DropdownMenuItem>
+                </>
               )}
               {course.status === 'archived' ? (
                 <DropdownMenuItem onClick={handleUnarchive}>
@@ -658,6 +670,14 @@ export default function CourseDetailPage({ params }: CourseDetailPageProps) {
         course={course}
         open={showRescanDialog}
         onOpenChange={setShowRescanDialog}
+      />
+
+      {/* Bulk rename of modules and lessons */}
+      <RenameCourseDialog
+        course={course}
+        modules={modules ?? []}
+        open={showRenameDialog}
+        onOpenChange={setShowRenameDialog}
       />
 
       {/* Archive Confirmation Dialog */}
