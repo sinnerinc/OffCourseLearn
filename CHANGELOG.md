@@ -9,6 +9,7 @@
   - Users can create tags and sources (shared with everyone); only admins can edit or delete them
 - Per-user data: course status, progress, notes, bookmarks, activity, wishlist and other courses
 - Profile menu (replaces Sign out button): My activity, Account, Profile, Administration (admins only), About, Sign out
+- Colour themes, chosen separately for light mode (Clean white, Latte) and dark mode (Clean black, Frappé, Macchiato, Mocha) in Profile → Appearance; the colours are from [Catppuccin](https://catppuccin.com)
 - Account page: display name, email, password, profile picture (upload or import from Gravatar)
 - Profile settings (Appearance, Playback, Activity tracker) are now saved per user instead of per browser
 - Single sign-on with any OpenID Connect provider (Pocket ID, Authentik, Keycloak, …), configured via `OIDC_*` environment variables
@@ -18,6 +19,7 @@
 
 ### Changed
 - New app icon, used as the logo, browser tab icon and home screen icon
+- About page no longer shows the tech stack and version history
 - Settings split into Administration (admins only: Users, Sources, Tags, Currencies, Developer, PocketBase connection) and Profile
 - Existing data is assigned to the first user, who becomes admin
 - PocketBase access rules locked down; custom PocketBase hooks (`pocketbase/pb_hooks/`) are now required

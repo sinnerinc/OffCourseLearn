@@ -1,14 +1,12 @@
 import React from 'react';
 import { promises as fs } from 'fs';
 import path from 'path';
-import ReactMarkdown from 'react-markdown';
 import { Github, ExternalLink } from 'lucide-react';
 import { AppLogo } from '@/components/app-logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import packageJson from '../../../package.json';
 
-async function getVersionHistory(): Promise<string> {
+async function getChangelog(): Promise<string> {
   const filePath = path.join(process.cwd(), 'CHANGELOG.md');
   const content = await fs.readFile(filePath, 'utf8');
   return content;
@@ -26,8 +24,8 @@ function getReleaseDate(markdownContent: string, version: string): string | null
 }
 
 export default async function AboutPage() {
-  const versionHistory = await getVersionHistory();
-  const releaseDate = getReleaseDate(versionHistory, packageJson.version);
+  const changelog = await getChangelog();
+  const releaseDate = getReleaseDate(changelog, packageJson.version);
 
   return (
     <div className="container py-6 space-y-6 max-w-3xl">
@@ -71,18 +69,6 @@ export default async function AboutPage() {
             <li>Tag and filter courses by topic</li>
             <li>Track wishlisted and externally hosted courses</li>
           </ul>
-
-          <Separator />
-
-          <div>
-            <p className="font-medium text-foreground mb-2">Tech Stack</p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Next.js 16 (App Router)</li>
-              <li>PocketBase (SQLite backend)</li>
-              <li>Tailwind CSS + shadcn/ui</li>
-              <li>TanStack Query</li>
-            </ul>
-          </div>
         </CardContent>
       </Card>
 
@@ -103,38 +89,6 @@ export default async function AboutPage() {
             <ExternalLink className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100 transition-opacity" />
           </a>
         </CardContent>
-      </Card>
-
-      {/* Version History — collapsible */}
-      <Card>
-        <details>
-          <summary className="flex cursor-pointer select-none items-center justify-between px-6 py-4 font-semibold hover:bg-muted/30 transition-colors rounded-t-lg list-none [&::-webkit-details-marker]:hidden">
-            <span>Version History</span>
-            <svg
-              className="details-chevron h-4 w-4 shrink-0 transition-transform duration-200"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </summary>
-          <CardContent className="pt-2">
-            <div className="markdown-content">
-              <ReactMarkdown
-                components={{
-                  h1: () => null,
-                }}
-              >
-                {versionHistory}
-              </ReactMarkdown>
-            </div>
-          </CardContent>
-        </details>
       </Card>
     </div>
   );

@@ -15,7 +15,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SettingsSection } from '@/components/settings-section';
-import { useWatchSettings, useActivitySettings, useThemePreference } from '@/lib/hooks';
+import { useWatchSettings, useActivitySettings, useColorThemes, useThemePreference } from '@/lib/hooks';
+import { COLOR_THEMES, type ColorTheme } from '@/lib/themes';
 
 const ALL_SECTIONS = ['appearance', 'watching', 'activity'];
 
@@ -60,36 +61,100 @@ export default function ProfileSettingsPage() {
 
 function AppearanceSection() {
   const { theme, setTheme } = useThemePreference();
+  const { lightTheme, darkTheme, setColorTheme } = useColorThemes();
+  // The mode is stored in the browser, so the server can't render it. Show the
+  // placeholder until mounted to avoid a hydration mismatch.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
 
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="space-y-0.5">
+          <Label htmlFor="theme">Light or dark mode</Label>
+          <p className="text-sm text-muted-foreground">System follows your device setting</p>
+        </div>
+        <Select value={mounted ? theme : ''} onValueChange={setTheme}>
+          <SelectTrigger id="theme" className="w-[180px]">
+            <SelectValue placeholder="Select mode" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="light">
+              <div className="flex items-center gap-2">
+                <Sun className="h-4 w-4" />
+                Light
+              </div>
+            </SelectItem>
+            <SelectItem value="dark">
+              <div className="flex items-center gap-2">
+                <Moon className="h-4 w-4" />
+                Dark
+              </div>
+            </SelectItem>
+            <SelectItem value="system">
+              <div className="flex items-center gap-2">
+                <Monitor className="h-4 w-4" />
+                System
+              </div>
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <ColorThemeSelect
+        id="lightTheme"
+        label="Light mode theme"
+        description="Colours used in light mode"
+        themes={COLOR_THEMES.light}
+        value={lightTheme}
+        onChange={(value) => setColorTheme('light', value)}
+      />
+
+      <ColorThemeSelect
+        id="darkTheme"
+        label="Dark mode theme"
+        description="Colours used in dark mode"
+        themes={COLOR_THEMES.dark}
+        value={darkTheme}
+        onChange={(value) => setColorTheme('dark', value)}
+      />
+    </div>
+  );
+}
+
+interface ColorThemeSelectProps {
+  id: string;
+  label: string;
+  description: string;
+  themes: ColorTheme[];
+  value: string;
+  onChange: (value: string) => void;
+}
+
+function ColorThemeSelect({ id, label, description, themes, value, onChange }: ColorThemeSelectProps) {
   return (
     <div className="flex items-center justify-between">
       <div className="space-y-0.5">
-        <Label htmlFor="theme">Theme</Label>
-        <p className="text-sm text-muted-foreground">Select your preferred colour scheme</p>
+        <Label htmlFor={id}>{label}</Label>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <Select value={theme} onValueChange={setTheme}>
-        <SelectTrigger id="theme" className="w-[180px]">
-          <SelectValue placeholder="Select theme" />
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="w-[180px]">
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="light">
-            <div className="flex items-center gap-2">
-              <Sun className="h-4 w-4" />
-              Light
-            </div>
-          </SelectItem>
-          <SelectItem value="dark">
-            <div className="flex items-center gap-2">
-              <Moon className="h-4 w-4" />
-              Dark
-            </div>
-          </SelectItem>
-          <SelectItem value="system">
-            <div className="flex items-center gap-2">
-              <Monitor className="h-4 w-4" />
-              System
-            </div>
-          </SelectItem>
+          {themes.map(({ value, label, swatch: [background, primary] }) => (
+            <SelectItem key={value} value={value}>
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="h-4 w-4 shrink-0 rounded-full border border-foreground/30"
+                  style={{ background: `linear-gradient(135deg, ${background} 50%, ${primary} 50%)` }}
+                />
+                {label}
+              </div>
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </div>

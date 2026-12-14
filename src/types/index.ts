@@ -18,7 +18,9 @@ export interface ActivitySettings {
 
 // Per-user profile settings, stored as JSON on the user record.
 export interface UserSettings {
-  theme?: string;
+  theme?: string; // light, dark or system
+  lightTheme?: string; // colour themes, see src/lib/themes.ts
+  darkTheme?: string;
   watch?: Partial<WatchSettings>;
   activity?: Partial<ActivitySettings>;
 }
